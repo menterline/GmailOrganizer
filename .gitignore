@@ -1,0 +1,40 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments and local dependency installs
+.venv/
+venv/
+env/
+.deps/
+
+# Python packaging metadata and build output
+*.egg-info/
+build/
+dist/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+client_secret*.json
+credentials*.json
+token*.json
+
+# Local runtime data
+*.db
+*.sqlite
+*.sqlite3
+data/
+tmp/
+
+# Editor and OS noise
+.DS_Store
+.idea/
+.vscode/

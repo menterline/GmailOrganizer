@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}{{ app_name }}{% endblock %}
+
+{% block content %}
+  <section class="dashboard">
+    <header class="header">
+      <div>
+        <p class="eyebrow">Local Gmail assistant</p>
+        <h1>{{ app_name }}</h1>
+      </div>
+      <div id="gmail-status" class="status status-disconnected">
+        <span class="status-dot" aria-hidden="true"></span>
+        <div>
+          <strong>Disconnected</strong>
+          <span>{{ connection_message }}</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="connect-panel" aria-labelledby="connect-title">
+      <div>
+        <h2 id="connect-title">Connect Gmail</h2>
+        <p>Start by connecting a Google account. Organizer and triage actions stay disabled until OAuth is configured.</p>
+      </div>
+      <a class="button primary disabled" aria-disabled="true" href="#">Connect Gmail</a>
+    </section>
+
+    <section class="actions" aria-label="Available actions">
+      {% for action in actions %}
+        <article class="action-card">
+          <div>
+            <h2>{{ action.title }}</h2>
+            <p>{{ action.description }}</p>
+          </div>
+          <button type="button" {% if not action.enabled %}disabled{% endif %}>
+            Start
+          </button>
+        </article>
+      {% endfor %}
+    </section>
+  </section>
+{% endblock %}
