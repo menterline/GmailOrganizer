@@ -7,7 +7,7 @@ Build a local-first Python FastAPI web app with a server-rendered browser UI and
 - **Organizer Agent**: classifies emails and proposes Gmail labels.
 - **Triage Agent**: answers "did I miss anything?" by finding unread or ignored emails that likely need attention.
 
-The app connects to Gmail through OAuth, runs against a user-selected time range, shows review-first results, and only applies labels/archive changes after approval. The UI should start as regular Jinja2-rendered HTML, then use HTMX for partial state updates once user actions begin calling local APIs or background jobs. Work should proceed in small testable slices so each step can be verified before moving on.
+The app connects to Gmail through built-in OAuth routes, runs against a user-selected time range, shows review-first results, and only applies labels/archive changes after approval. This is not a hosted AI-billing SaaS app: developers clone and run it locally, the app provides the Google OAuth integration, and users supply only their own AI provider API keys/billing. The UI should start as regular Jinja2-rendered HTML, then use HTMX for partial state updates once user actions begin calling local APIs or background jobs. Work should proceed in small testable slices so each step can be verified before moving on.
 
 ## Incremental Task Ladder
 
@@ -19,6 +19,7 @@ The app connects to Gmail through OAuth, runs against a user-selected time range
 
 2. **Add Google OAuth Login And Status**
    - Implement Google OAuth start, callback, and logout.
+   - Configure the app-owned Google OAuth client settings for local redirect-based login.
    - Start with the narrowest practical read scope for the first feature: `https://www.googleapis.com/auth/gmail.metadata` for metadata-only organizer scanning.
    - Store tokens locally for the single-user app.
    - Show connection states in the UI: disconnected, connected, and auth error.
@@ -34,6 +35,7 @@ The app connects to Gmail through OAuth, runs against a user-selected time range
 
 4. **Add Organizer / Labeling Agent**
    - Implement metadata-only label proposal logic.
+   - Load AI provider settings from local config, such as `AI_PROVIDER`, provider API key, and model name; do not provide hosted AI billing or shared provider credentials.
    - Inputs: sender, subject, date, headers, existing labels, and Gmail categories.
    - Outputs: proposed labels, confidence, reason, and optional archive suggestion.
    - Add an "Organize inbox" form with time range selection and a review table of proposals.
@@ -92,10 +94,17 @@ The app connects to Gmail through OAuth, runs against a user-selected time range
 - Backend modules:
   - `gmail_auth`: OAuth, token refresh, logout/revoke.
   - `gmail_client`: message search, metadata fetch, body fetch for triage only, labels, archive.
+  - `ai_client`: provider abstraction for user-supplied AI API keys and model settings.
   - `organizer_agent`: label proposal logic.
   - `triage_agent`: missed-important ranking and digest generation.
   - `review_state`: ephemeral current-run proposal, digest, approval, and job state.
   - `jobs`: background scan/classify/triage workflows.
+
+- Local configuration:
+  - `.env.example` documents required AI provider settings and any development-only override knobs.
+  - `.env` remains local and gitignored.
+  - Each developer/user supplies their own AI provider key.
+  - The app must fail closed with clear UI/setup errors when required AI credentials are missing for agent calls.
 
 - UI views:
   - Gmail connection status.
@@ -115,6 +124,7 @@ The app connects to Gmail through OAuth, runs against a user-selected time range
 - Unit tests with fake full emails for Triage Agent importance ranking.
 - Tests proving Organizer Agent never receives snippets or body text.
 - Tests proving active-run state is cleared when the run/session ends and historical scan results are not persisted.
+- Config tests for missing AI provider keys where agent calls require them.
 - Mock Gmail API tests for OAuth, profile lookup, message search, label creation, label application, archive approval, and partial API failures.
 - End-to-end mocked tests for organizer and triage workflows.
 - HTMX fragment tests for status refresh, scan polling, proposal updates, approval actions, and triage digest replacement.
@@ -124,11 +134,14 @@ The app connects to Gmail through OAuth, runs against a user-selected time range
 ## Assumptions
 
 - V1 is local-first and single-user.
+- The app is distributed as clone-and-run developer software, not as a hosted public app.
 - The UI uses FastAPI server-rendered templates plus HTMX for partial updates, not React.
+- Google OAuth flow and app-level OAuth client configuration are built into the app.
+- AI agent calls use each user's own AI provider API key and billing; the project does not host shared AI credentials.
 - OAuth starts with Gmail metadata-only access.
 - Gmail write scopes are added later when approval-based label application is implemented.
 - The app is review-first for all Gmail modifications.
 - Organizer Agent stays metadata-only.
 - Triage Agent may read body text for missed-important scans.
 - No email deletion, sending, or mark-read behavior in v1.
-- Hosted deployment is a later phase requiring production OAuth setup, stronger token storage, HTTPS, user accounts, and privacy review.
+- Hosted deployment is out of scope for v1 and would require production OAuth setup, stronger token storage, HTTPS, user accounts, AI billing decisions, and privacy review.
