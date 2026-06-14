@@ -27,9 +27,10 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - Test OAuth URL generation, callback success/failure, token persistence, and logout.
 
 3. **Add Gmail Metadata Client**
+   - Add a first metadata-only UI action that reports the current number of unread emails.
    - Add Gmail API client methods for profile lookup, message search by time range, metadata fetch, and pagination.
    - Keep this phase metadata-only.
-   - Add a simple UI action to run a metadata-only inbox scan and show count/sample results.
+   - Add a simple UI action to run a metadata-only inbox scan and show update the plan in step 2 so thatcount/sample results.
    - Use HTMX for scan start, loading state, job status polling, and replacing the scan result area with returned HTML fragments.
    - Test Gmail client behavior with mocks, token refresh failures, and UI scan rendering.
 
@@ -73,6 +74,16 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - Share Gmail client, ephemeral review state, and job workflow patterns across organizer and triage runs.
    - Add clear UI states for auth expiry, Gmail API failures, no matching messages, and partial writes.
    - Test mocked end-to-end organizer flow, mocked end-to-end triage flow, and a manual checklist for a dedicated Gmail test account.
+
+## Stretch Goals
+
+- **Inbox Chat Agent**
+  - Add a read-only chat interface for asking arbitrary natural-language questions about the connected inbox.
+  - Let the chat agent search Gmail, inspect metadata, and, only with the appropriate read scope, fetch message bodies needed to answer the user's question.
+  - Keep chat answers source-grounded by linking or listing the specific messages used as evidence.
+  - Do not allow chat to delete, send, archive, label, mark read, or otherwise mutate Gmail state.
+  - Keep chat history ephemeral by default and avoid storing message bodies or derived inbox summaries unless the user explicitly opts into persistence.
+  - Add tests for query planning, Gmail search constraints, source citation, refusal when required scopes are missing, and read-only enforcement.
 
 ## Agent Behavior
 
