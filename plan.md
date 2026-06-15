@@ -21,16 +21,17 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - Implement Google OAuth start, callback, and logout.
    - Configure the app-owned Google OAuth client settings for local redirect-based login.
    - Start with the narrowest practical read scope for the first feature: `https://www.googleapis.com/auth/gmail.metadata` for metadata-only organizer scanning.
-   - Store tokens locally for the single-user app.
+   - Keep OAuth tokens in server memory only, keyed by an HttpOnly browser session cookie; do not persist Gmail OAuth tokens to disk by default.
+   - Treat browser refreshes as connected while the local server process is alive, but require reconnecting Gmail after the app restarts.
    - Show connection states in the UI: disconnected, connected, and auth error.
    - Use an HTMX-refreshable status fragment so the dashboard can update connection state without rebuilding the whole page after auth-related actions.
-   - Test OAuth URL generation, callback success/failure, token persistence, and logout.
+   - Test OAuth URL generation, callback success/failure, in-memory token lookup, reconnect-after-restart behavior, and logout.
 
 3. **Add Gmail Metadata Client**
    - Add a first metadata-only UI action that reports the current number of unread emails.
    - Add Gmail API client methods for profile lookup, message search by time range, metadata fetch, and pagination.
    - Keep this phase metadata-only.
-   - Add a simple UI action to run a metadata-only inbox scan and show update the plan in step 2 so thatcount/sample results.
+   - Add a simple UI action to run a metadata-only inbox scan and show count/sample results.
    - Use HTMX for scan start, loading state, job status polling, and replacing the scan result area with returned HTML fragments.
    - Test Gmail client behavior with mocks, token refresh failures, and UI scan rendering.
 
