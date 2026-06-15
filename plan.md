@@ -11,13 +11,13 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
 
 ## Incremental Task Ladder
 
-1. **Scaffold the Local Web App**
+- [x] **1. Scaffold the Local Web App**
    - Create a FastAPI app with routes, Jinja2 templates, static assets, config loading, and a health check.
    - Add a first-page UI with Gmail connection status, a login button placeholder, and disabled options for organizer and triage runs.
    - Include HTMX as a static/vendor asset or CDN-backed script, but keep the first page usable as regular HTML.
    - Test that the app starts, the health route succeeds, and the home page renders the expected status/actions.
 
-2. **Add Google OAuth Login And Status**
+- [ ] **2. Add Google OAuth Login And Status**
    - Implement Google OAuth start, callback, and logout.
    - Configure the app-owned Google OAuth client settings for local redirect-based login.
    - Start with the narrowest practical read scope for the first feature: `https://www.googleapis.com/auth/gmail.metadata` for metadata-only organizer scanning.
@@ -27,7 +27,7 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - Use an HTMX-refreshable status fragment so the dashboard can update connection state without rebuilding the whole page after auth-related actions.
    - Test OAuth URL generation, callback success/failure, in-memory token lookup, reconnect-after-restart behavior, and logout.
 
-3. **Add Gmail Metadata Client**
+- [ ] **3. Add Gmail Metadata Client**
    - Add a first metadata-only UI action that reports the current number of unread emails.
    - Add Gmail API client methods for profile lookup, message search by time range, metadata fetch, and pagination.
    - Keep this phase metadata-only.
@@ -35,7 +35,7 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - Use HTMX for scan start, loading state, job status polling, and replacing the scan result area with returned HTML fragments.
    - Test Gmail client behavior with mocks, token refresh failures, and UI scan rendering.
 
-4. **Add Organizer / Labeling Agent**
+- [ ] **4. Add Organizer / Labeling Agent**
    - Implement metadata-only label proposal logic.
    - Load AI provider settings from local config, such as `AI_PROVIDER`, provider API key, and model name; do not provide hosted AI billing or shared provider credentials.
    - Inputs: sender, subject, date, headers, existing labels, and Gmail categories.
@@ -44,14 +44,14 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - Use HTMX to submit the organizer run form, show progress, and update the proposal table when the run completes.
    - Test representative label classification, low-confidence `Needs Review`, and that snippets/body text never enter the organizer path.
 
-5. **Add Ephemeral Review State**
+- [ ] **5. Add Ephemeral Review State**
    - Keep current-run proposals and approval selections in memory or short-lived session state instead of a durable run history database.
    - Do not store email bodies, snippets, or historical scan results locally by default.
    - Add proposal detail views for the active run only.
    - Use HTMX fragments for proposal detail panels and approval-state changes.
    - Test current-run proposal state, approval selection changes, and clearing state when the run/session ends.
 
-6. **Add Gmail Label Write Flow**
+- [ ] **6. Add Gmail Label Write Flow**
    - Expand OAuth scopes only when this task begins to allow Gmail label changes and archive updates.
    - Use `https://www.googleapis.com/auth/gmail.modify` for approved label/archive mutations.
    - Add label creation, label application, and archive methods.
@@ -60,7 +60,7 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - Use HTMX for approve/apply actions, inline success/error states, and partial failure updates without losing the review table state.
    - Test dry-run behavior, mocked Gmail writes, partial failures, and audit logging.
 
-7. **Add Triage Agent**
+- [ ] **7. Add Triage Agent**
    - Implement "Did I miss anything?" scans.
    - Triage may read body text because importance is often not visible from metadata alone.
    - Add `https://www.googleapis.com/auth/gmail.readonly` if needed for body-reading triage runs, or continue using `gmail.modify` if the approved write flow is already enabled and covers the read requirements.
@@ -70,7 +70,7 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - Use HTMX for triage scan start, polling, digest replacement, and expanding individual digest items for more detail.
    - Test ranking for deadlines, personal messages, payment risks, required replies, newsletters, promotions, and empty scans.
 
-8. **Tie Everything Together**
+- [ ] **8. Tie Everything Together**
    - Add a dashboard showing Gmail status, organizer action, triage action, current job status, and pending approvals for the active run.
    - Share Gmail client, ephemeral review state, and job workflow patterns across organizer and triage runs.
    - Add clear UI states for auth expiry, Gmail API failures, no matching messages, and partial writes.
