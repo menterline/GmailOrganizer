@@ -1,0 +1,84 @@
+# Gmail Organizer
+
+Local-first Gmail organizer built with FastAPI, Jinja2, and HTMX.
+
+## Quick Start
+
+From the project root:
+
+```bash
+source .venv/bin/activate
+source .local-env
+uvicorn app.main:app --reload
+```
+
+Then open http://localhost:8000.
+
+## First-Time Setup
+
+If `.venv` does not exist yet, create it and install the project dependencies:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+```
+
+## Local Environment
+
+Runtime configuration is loaded from environment variables. For local development,
+keep them in `.local-env` and source that file before starting the app:
+
+```bash
+source .local-env
+```
+
+Expected variables:
+
+```bash
+export GOOGLE_OAUTH_CLIENT_ID="your-google-oauth-client-id"
+export GOOGLE_OAUTH_CLIENT_SECRET="your-google-oauth-client-secret"
+export GOOGLE_OAUTH_REDIRECT_URI="http://localhost:8000/auth/google/callback"
+```
+
+Optional variable:
+
+```bash
+export SESSION_COOKIE_NAME="gmail_organizer_session"
+```
+
+`.local-env` is intentionally ignored by git because it contains local secrets.
+
+## Google OAuth Setup
+
+In the Google Cloud console, configure the OAuth client to allow this redirect URI:
+
+```text
+http://localhost:8000/auth/google/callback
+```
+
+That URI should match `GOOGLE_OAUTH_REDIRECT_URI` in `.local-env`.
+
+## Common Commands
+
+Run the app:
+
+```bash
+source .venv/bin/activate
+source .local-env
+uvicorn app.main:app --reload
+```
+
+Run tests:
+
+```bash
+source .venv/bin/activate
+pytest
+```
+
+Check the health endpoint while the app is running:
+
+```bash
+curl http://localhost:8000/health
+```

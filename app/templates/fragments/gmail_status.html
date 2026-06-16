@@ -1,0 +1,13 @@
+<div
+  id="gmail-status"
+  class="status status-{{ connection_state }}"
+  hx-get="/auth/status"
+  hx-trigger="gmail-status-refresh from:body"
+  hx-swap="outerHTML"
+>
+  <span class="status-dot" aria-hidden="true"></span>
+  <div>
+    <strong>{{ connection_title }}</strong>
+    <span>{{ connection_message }}</span>
+  </div>
+</div>

@@ -20,6 +20,7 @@ build/
 dist/
 
 # Local configuration and secrets
+.local-env
 .env
 .env.*
 !.env.example
@@ -38,3 +39,4 @@ tmp/
 .DS_Store
 .idea/
 .vscode/
+

@@ -1,4 +1,5 @@
 from functools import lru_cache
+import os
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -7,6 +8,10 @@ from pydantic import BaseModel
 class Settings(BaseModel):
     app_name: str = "Gmail Organizer"
     base_dir: Path = Path(__file__).resolve().parent
+    google_oauth_client_id: str | None = None
+    google_oauth_client_secret: str | None = None
+    google_oauth_redirect_uri: str = "http://localhost:8000/auth/google/callback"
+    session_cookie_name: str = "gmail_organizer_session"
 
     @property
     def templates_dir(self) -> Path:
@@ -19,4 +24,15 @@ class Settings(BaseModel):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return Settings(
+        google_oauth_client_id=os.getenv("GOOGLE_OAUTH_CLIENT_ID"),
+        google_oauth_client_secret=os.getenv("GOOGLE_OAUTH_CLIENT_SECRET"),
+        google_oauth_redirect_uri=os.getenv(
+            "GOOGLE_OAUTH_REDIRECT_URI",
+            "http://localhost:8000/auth/google/callback",
+        ),
+        session_cookie_name=os.getenv(
+            "SESSION_COOKIE_NAME",
+            "gmail_organizer_session",
+        ),
+    )

@@ -9,21 +9,29 @@
         <p class="eyebrow">Local Gmail assistant</p>
         <h1>{{ app_name }}</h1>
       </div>
-      <div id="gmail-status" class="status status-disconnected">
-        <span class="status-dot" aria-hidden="true"></span>
-        <div>
-          <strong>Disconnected</strong>
-          <span>{{ connection_message }}</span>
-        </div>
-      </div>
+      {% include "fragments/gmail_status.html" %}
     </header>
 
     <section class="connect-panel" aria-labelledby="connect-title">
       <div>
         <h2 id="connect-title">Connect Gmail</h2>
-        <p>Start by connecting a Google account. Organizer and triage actions stay disabled until OAuth is configured.</p>
+        {% if gmail_connected %}
+          <p>Gmail is connected for this browser session. Restarting the local server will require reconnecting.</p>
+        {% elif gmail_configured %}
+          <p>Start by connecting a Google account. This app requests Gmail metadata access first.</p>
+        {% else %}
+          <p>Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code>, then restart the app.</p>
+        {% endif %}
       </div>
-      <a class="button primary disabled" aria-disabled="true" href="#">Connect Gmail</a>
+      {% if gmail_connected %}
+        <form method="post" action="/auth/logout">
+          <button type="submit" class="secondary">Disconnect</button>
+        </form>
+      {% elif gmail_configured %}
+        <a class="button primary" href="/auth/google/start">Connect Gmail</a>
+      {% else %}
+        <a class="button primary disabled" aria-disabled="true" href="#">Connect Gmail</a>
+      {% endif %}
     </section>
 
     <section class="actions" aria-label="Available actions">

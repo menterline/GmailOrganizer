@@ -7,6 +7,10 @@
   --border: #dbe1ea;
   --primary: #246bfe;
   --primary-ink: #ffffff;
+  --success: #147a4d;
+  --success-bg: #e8f7ef;
+  --danger: #b42318;
+  --danger-bg: #fff0ed;
   --warning: #b35c00;
   --warning-bg: #fff3df;
   --shadow: 0 16px 40px rgba(24, 32, 47, 0.08);
@@ -110,12 +114,26 @@ p {
   box-shadow: 0 0 0 4px var(--warning-bg);
 }
 
+.status-connected .status-dot {
+  background: var(--success);
+  box-shadow: 0 0 0 4px var(--success-bg);
+}
+
+.status-error .status-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0 4px var(--danger-bg);
+}
+
 .connect-panel {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
   padding: 24px;
+}
+
+.connect-panel form {
+  margin: 0;
 }
 
 .connect-panel p {
@@ -139,6 +157,13 @@ button {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.button.secondary,
+button.secondary {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--ink);
 }
 
 .button.disabled,
