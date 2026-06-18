@@ -1,10 +1,16 @@
+from dataclasses import dataclass, field
+from datetime import datetime
+from threading import Lock
+from uuid import uuid4
+
 import httpx
-from fastapi import FastAPI, Query, Request, Response
+from fastapi import BackgroundTasks, FastAPI, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.config import get_settings
+from app.gmail_client import gmail_client
 from app.gmail_auth import auth_service
 
 settings = get_settings()
@@ -12,6 +18,21 @@ templates = Jinja2Templates(directory=str(settings.templates_dir))
 
 app = FastAPI(title=settings.app_name)
 app.mount("/static", StaticFiles(directory=str(settings.static_dir)), name="static")
+
+
+@dataclass
+class ScanJob:
+    id: str
+    session_id: str
+    days: int
+    limit: int
+    status: str = "pending"
+    context: dict[str, object] | None = None
+    created_at: datetime = field(default_factory=datetime.now)
+
+
+scan_jobs: dict[str, ScanJob] = {}
+scan_jobs_lock = Lock()
 
 
 def oauth_is_configured() -> bool:
@@ -31,17 +52,97 @@ def oauth_state_cookie_name() -> str:
 
 
 def unread_count_context(session) -> dict[str, object]:
+    token = auth_service.active_token(session)
     context: dict[str, object] = {
-        "gmail_connected": bool(session and session.token),
+        "gmail_connected": bool(token),
         "unread_count": None,
         "unread_error": None,
     }
-    if session and session.token:
+    if token:
         try:
-            context["unread_count"] = auth_service.fetch_unread_count(session.token)
+            context["unread_count"] = gmail_client.fetch_unread_count(token)
         except (httpx.HTTPError, ValueError):
             context["unread_error"] = "Could not fetch unread count."
     return context
+
+
+def gmail_profile_context(session) -> dict[str, object]:
+    token = auth_service.active_token(session)
+    context: dict[str, object] = {
+        "account_email": None,
+        "profile_error": None,
+    }
+    if token:
+        try:
+            profile = gmail_client.fetch_profile(token)
+            context["account_email"] = profile.email_address
+        except (httpx.HTTPError, KeyError, ValueError):
+            context["profile_error"] = "Could not fetch Gmail profile."
+    return context
+
+
+def inbox_scan_context(session, *, days: int = 7, limit: int = 5) -> dict[str, object]:
+    token = auth_service.active_token(session)
+    context: dict[str, object] = {
+        "gmail_connected": bool(token),
+        "scan_days": days,
+        "scan_limit": limit,
+        "scan_error": None,
+        "scan_result_size": None,
+        "scan_messages": [],
+    }
+    if not token:
+        context["scan_error"] = (
+            "Gmail access expired. Reconnect Gmail before scanning the inbox."
+            if session and session.token
+            else "Connect Gmail before scanning the inbox."
+        )
+        return context
+
+    try:
+        search_result = gmail_client.search_messages(
+            token,
+            label_ids=["INBOX"],
+            max_results=limit,
+        )
+        context["scan_result_size"] = search_result.result_size_estimate
+        context["scan_messages"] = gmail_client.fetch_messages_metadata(
+            token,
+            [message.id for message in search_result.messages],
+        )
+    except (httpx.HTTPError, KeyError, ValueError):
+        context["scan_error"] = "Could not scan inbox metadata."
+    return context
+
+
+def create_scan_job(session_id: str, *, days: int, limit: int) -> ScanJob:
+    job = ScanJob(
+        id=uuid4().hex,
+        session_id=session_id,
+        days=days,
+        limit=limit,
+    )
+    with scan_jobs_lock:
+        scan_jobs[job.id] = job
+    return job
+
+
+def run_scan_job(job_id: str) -> None:
+    with scan_jobs_lock:
+        job = scan_jobs.get(job_id)
+        if job is None:
+            return
+        job.status = "running"
+
+    session = auth_service.get_session(job.session_id)
+    context = inbox_scan_context(session, days=job.days, limit=job.limit)
+
+    with scan_jobs_lock:
+        job = scan_jobs.get(job_id)
+        if job is None:
+            return
+        job.context = context
+        job.status = "error" if context.get("scan_error") else "completed"
 
 
 def dashboard_context(request: Request) -> dict[str, object]:
@@ -52,7 +153,6 @@ def dashboard_context(request: Request) -> dict[str, object]:
     gmail_connected = bool(connection_context["gmail_connected"])
     return {
         "app_name": settings.app_name,
-        "account_email": None,
         "actions": [
             {
                 "title": "Organize inbox",
@@ -65,6 +165,7 @@ def dashboard_context(request: Request) -> dict[str, object]:
                 "enabled": gmail_connected,
             },
         ],
+        **gmail_profile_context(session),
         **unread_count_context(session),
         **connection_context,
     }
@@ -102,6 +203,77 @@ def unread_count(request: Request):
         request,
         "fragments/unread_count.html",
         unread_count_context(session),
+    )
+
+
+@app.get("/gmail/scan")
+def gmail_scan(
+    request: Request,
+    days: int = Query(default=7, ge=1, le=90),
+    limit: int = Query(default=5, ge=1, le=25),
+):
+    session = auth_service.get_session(
+        request.cookies.get(settings.session_cookie_name),
+    )
+    return templates.TemplateResponse(
+        request,
+        "fragments/scan_results.html",
+        inbox_scan_context(session, days=days, limit=limit),
+    )
+
+
+@app.get("/gmail/scan/start")
+def gmail_scan_start(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    days: int = Query(default=7, ge=1, le=90),
+    limit: int = Query(default=5, ge=1, le=25),
+):
+    session_id = request.cookies.get(settings.session_cookie_name)
+    session = auth_service.get_session(session_id)
+    if not session_id or not auth_service.active_token(session):
+        return templates.TemplateResponse(
+            request,
+            "fragments/scan_results.html",
+            inbox_scan_context(session, days=days, limit=limit),
+        )
+
+    job = create_scan_job(session_id, days=days, limit=limit)
+    background_tasks.add_task(run_scan_job, job.id)
+    return templates.TemplateResponse(
+        request,
+        "fragments/scan_job.html",
+        {"job": job},
+    )
+
+
+@app.get("/gmail/scan/status/{job_id}")
+def gmail_scan_status(request: Request, job_id: str):
+    with scan_jobs_lock:
+        job = scan_jobs.get(job_id)
+    if job is None:
+        return templates.TemplateResponse(
+            request,
+            "fragments/scan_results.html",
+            {
+                "gmail_connected": False,
+                "scan_days": 7,
+                "scan_limit": 5,
+                "scan_error": "Scan job was not found.",
+                "scan_result_size": None,
+                "scan_messages": [],
+            },
+        )
+    if job.status in {"completed", "error"} and job.context:
+        return templates.TemplateResponse(
+            request,
+            "fragments/scan_results.html",
+            job.context,
+        )
+    return templates.TemplateResponse(
+        request,
+        "fragments/scan_job.html",
+        {"job": job},
     )
 
 

@@ -1,0 +1,26 @@
+<section id="scan-results" class="scan-results" aria-live="polite">
+  <h2>Inbox scan</h2>
+  {% if scan_error %}
+    <p>{{ scan_error }}</p>
+  {% else %}
+    <p>
+      Found about {{ scan_result_size }} inbox messages.
+      Showing {{ scan_messages|length }} metadata-only samples.
+    </p>
+    {% if scan_messages %}
+      <div class="message-list">
+        {% for message in scan_messages %}
+          <article class="message-row">
+            <div>
+              <strong>{{ message.subject or "(no subject)" }}</strong>
+              <span>{{ message.sender or "Unknown sender" }}</span>
+            </div>
+            <time>{{ message.sent_at }}</time>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p>No matching inbox messages found.</p>
+    {% endif %}
+  {% endif %}
+</section>

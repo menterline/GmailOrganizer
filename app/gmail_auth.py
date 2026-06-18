@@ -10,7 +10,6 @@ from app.config import Settings
 
 GMAIL_METADATA_SCOPE = "https://www.googleapis.com/auth/gmail.metadata"
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
-GMAIL_API_URL = "https://gmail.googleapis.com/gmail/v1"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 
 
@@ -21,6 +20,12 @@ class OAuthToken:
     refresh_token: str | None = None
     scope: str | None = None
     token_type: str = "Bearer"
+
+    def is_expired(self, *, skew_seconds: int = 60) -> bool:
+        expires_at = self.expires_at
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=UTC)
+        return expires_at <= datetime.now(UTC) + timedelta(seconds=skew_seconds)
 
 
 @dataclass
@@ -55,6 +60,11 @@ class AuthService:
     def discard_session(self, session_id: str | None) -> None:
         if session_id:
             self._sessions.pop(session_id, None)
+
+    def active_token(self, session: AuthSession | None) -> OAuthToken | None:
+        if not session or not session.token or session.token.is_expired():
+            return None
+        return session.token
 
     def start_authorization(self, settings: Settings, session: AuthSession) -> str:
         session.csrf_state = secrets.token_urlsafe(32)
@@ -118,19 +128,6 @@ class AuthService:
             expires_at=datetime.now(UTC) + timedelta(seconds=expires_in),
         )
 
-    def fetch_unread_count(self, token: OAuthToken) -> int:
-        response = httpx.get(
-            f"{GMAIL_API_URL}/users/me/labels/UNREAD",
-            headers={
-                "Authorization": f"{token.token_type} {token.access_token}",
-            },
-            params={"fields": "messagesUnread"},
-            timeout=10,
-        )
-        response.raise_for_status()
-        payload: dict[str, Any] = response.json()
-        return int(payload.get("messagesUnread", 0))
-
     def connection_context(self, session: AuthSession | None, configured: bool) -> dict[str, Any]:
         if not configured:
             return {
@@ -140,14 +137,6 @@ class AuthService:
                 "connection_title": "Disconnected",
                 "connection_message": "Add Google OAuth client settings to enable Gmail login.",
             }
-        if session and session.token:
-            return {
-                "gmail_connected": True,
-                "gmail_configured": True,
-                "connection_state": "connected",
-                "connection_title": "Connected",
-                "connection_message": "Gmail metadata access is active for this browser session.",
-            }
         if session and session.error:
             return {
                 "gmail_connected": False,
@@ -155,6 +144,22 @@ class AuthService:
                 "connection_state": "error",
                 "connection_title": "Auth error",
                 "connection_message": session.error,
+            }
+        if session and session.token and session.token.is_expired():
+            return {
+                "gmail_connected": False,
+                "gmail_configured": True,
+                "connection_state": "error",
+                "connection_title": "Reconnect Gmail",
+                "connection_message": "Gmail access expired. Connect Gmail again to continue.",
+            }
+        if session and session.token:
+            return {
+                "gmail_connected": True,
+                "gmail_configured": True,
+                "connection_state": "connected",
+                "connection_title": "Connected",
+                "connection_message": "Gmail metadata access is active for this browser session.",
             }
         return {
             "gmail_connected": False,

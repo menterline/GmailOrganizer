@@ -28,12 +28,12 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - Test OAuth URL generation, callback success/failure, in-memory token lookup, reconnect-after-restart behavior, and logout.
 
 - [ ] **3. Add Gmail Metadata Client**
-   - Add a first metadata-only UI action that reports the current number of unread emails.
-   - Add Gmail API client methods for profile lookup, message search by time range, metadata fetch, and pagination.
-   - Keep this phase metadata-only.export GOOGLE_OAUTH_REDIRECT_URI="http://localhost:8000/auth/google/callback"
-   - Add a simple UI action to run a metadata-only inbox scan and show count/sample results.
-   - Use HTMX for scan start, loading state, job status polling, and replacing the scan result area with returned HTML fragments.
-   - Test Gmail client behavior with mocks, token refresh failures, and UI scan rendering.
+   - [x] Add a first metadata-only UI action that reports the current number of unread emails.
+   - [x] Add Gmail API client methods for profile lookup, message search by time range, metadata fetch, and pagination.
+   - [x] Keep this phase metadata-only.
+   - [x] Add a simple UI action to run a metadata-only inbox scan and show count/sample results.
+   - [x] Use HTMX for scan start, loading state, job status polling, and replacing the scan result area with returned HTML fragments.
+   - [ ] Test Gmail client behavior with mocks, expired-token reconnect handling, and UI scan rendering.
 
 - [ ] **4. Add Organizer / Labeling Agent**
    - Implement metadata-only label proposal logic.

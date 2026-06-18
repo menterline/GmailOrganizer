@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.gmail_auth import GMAIL_METADATA_SCOPE, OAuthToken
-from app.main import app, auth_service, settings
+from app.main import app, auth_service, gmail_client, settings
 
 
 @pytest.fixture
@@ -100,7 +100,12 @@ def test_callback_stores_token_in_memory_and_never_in_response_cookie(
         )
 
     monkeypatch.setattr(auth_service, "exchange_code", fake_exchange_code)
-    monkeypatch.setattr(auth_service, "fetch_unread_count", lambda token: 42)
+    monkeypatch.setattr(gmail_client, "fetch_unread_count", lambda token: 42)
+    monkeypatch.setattr(
+        gmail_client,
+        "fetch_profile",
+        lambda token: type("Profile", (), {"email_address": "me@example.com"})(),
+    )
 
     callback_response = client.get(
         f"/auth/google/callback?code=auth-code&state={state}",
@@ -114,6 +119,7 @@ def test_callback_stores_token_in_memory_and_never_in_response_cookie(
     assert "Gmail metadata access is active" in dashboard_response.text
     assert "Disconnect" in dashboard_response.text
     assert ">42<" in dashboard_response.text
+    assert "me@example.com" in dashboard_response.text
 
 
 def test_callback_can_validate_state_from_oauth_cookie_if_session_was_lost(
@@ -135,7 +141,12 @@ def test_callback_can_validate_state_from_oauth_cookie_if_session_was_lost(
             expires_at=datetime.now(UTC) + timedelta(hours=1),
         ),
     )
-    monkeypatch.setattr(auth_service, "fetch_unread_count", lambda token: 42)
+    monkeypatch.setattr(gmail_client, "fetch_unread_count", lambda token: 42)
+    monkeypatch.setattr(
+        gmail_client,
+        "fetch_profile",
+        lambda token: type("Profile", (), {"email_address": "me@example.com"})(),
+    )
 
     callback_response = client.get(
         f"/auth/google/callback?code=auth-code&state={state}",
@@ -155,7 +166,7 @@ def test_unread_count_fetches_gmail_unread_label(client, monkeypatch):
     )
     client.cookies.set(settings.session_cookie_name, session_id)
     monkeypatch.setattr(
-        auth_service,
+        gmail_client,
         "fetch_unread_count",
         lambda token: 42,
     )

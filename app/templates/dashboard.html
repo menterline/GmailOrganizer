@@ -16,7 +16,10 @@
       <div>
         <h2 id="connect-title">Connect Gmail</h2>
         {% if gmail_connected %}
-          <p>Gmail is connected for this browser session. Restarting the local server will require reconnecting.</p>
+          <p>
+            Gmail is connected{% if account_email %} as {{ account_email }}{% endif %}.
+            Restarting the local server will require reconnecting.
+          </p>
           {% include "fragments/unread_count.html" %}
         {% elif gmail_configured %}
           <p>Start by connecting a Google account. This app requests Gmail metadata access first.</p>
@@ -34,6 +37,35 @@
         <a class="button primary disabled" aria-disabled="true" href="#">Connect Gmail</a>
       {% endif %}
     </section>
+
+    {% if gmail_connected %}
+      <section class="scan-panel" aria-labelledby="scan-title">
+        <div>
+          <h2 id="scan-title">Metadata inbox scan</h2>
+          <p>Fetch inbox headers and labels without reading message bodies.</p>
+        </div>
+        <form
+          method="get"
+          action="/gmail/scan/start"
+          hx-get="/gmail/scan/start"
+          hx-target="#scan-results"
+          hx-swap="outerHTML"
+          hx-indicator="#scan-indicator"
+        >
+          <label>
+            Days
+            <input type="number" name="days" value="7" min="1" max="90">
+          </label>
+          <label>
+            Samples
+            <input type="number" name="limit" value="5" min="1" max="25">
+          </label>
+          <button type="submit">Scan</button>
+          <span id="scan-indicator" class="htmx-indicator">Scanning...</span>
+        </form>
+      </section>
+      <section id="scan-results" class="scan-results empty" aria-live="polite"></section>
+    {% endif %}
 
     <section class="actions" aria-label="Available actions">
       {% for action in actions %}

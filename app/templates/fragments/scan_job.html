@@ -1,0 +1,22 @@
+<section
+  id="scan-results"
+  class="scan-results scan-loading"
+  aria-live="polite"
+  hx-get="/gmail/scan/status/{{ job.id }}"
+  hx-trigger="load delay:1s"
+  hx-swap="outerHTML"
+>
+  <div class="loading-row">
+    <span class="spinner" aria-hidden="true"></span>
+    <div>
+      <h2>Inbox scan</h2>
+      <p>
+        {% if job.status == "running" %}
+          Scanning recent inbox metadata...
+        {% else %}
+          Starting metadata scan...
+        {% endif %}
+      </p>
+    </div>
+  </div>
+</section>
