@@ -1,0 +1,16 @@
+<div
+  id="unread-count"
+  class="unread-count"
+>
+  <span>Unread email</span>
+  {% if unread_count is not none %}
+    <strong>{{ unread_count }}</strong>
+  {% elif unread_error %}
+    <strong>--</strong>
+    <small>{{ unread_error }}</small>
+  {% elif gmail_connected %}
+    <strong>...</strong>
+  {% else %}
+    <strong>--</strong>
+  {% endif %}
+</div>

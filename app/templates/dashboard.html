@@ -17,6 +17,7 @@
         <h2 id="connect-title">Connect Gmail</h2>
         {% if gmail_connected %}
           <p>Gmail is connected for this browser session. Restarting the local server will require reconnecting.</p>
+          {% include "fragments/unread_count.html" %}
         {% elif gmail_configured %}
           <p>Start by connecting a Google account. This app requests Gmail metadata access first.</p>
         {% else %}

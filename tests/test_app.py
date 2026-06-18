@@ -100,6 +100,7 @@ def test_callback_stores_token_in_memory_and_never_in_response_cookie(
         )
 
     monkeypatch.setattr(auth_service, "exchange_code", fake_exchange_code)
+    monkeypatch.setattr(auth_service, "fetch_unread_count", lambda token: 42)
 
     callback_response = client.get(
         f"/auth/google/callback?code=auth-code&state={state}",
@@ -112,6 +113,66 @@ def test_callback_stores_token_in_memory_and_never_in_response_cookie(
     assert "Connected" in dashboard_response.text
     assert "Gmail metadata access is active" in dashboard_response.text
     assert "Disconnect" in dashboard_response.text
+    assert ">42<" in dashboard_response.text
+
+
+def test_callback_can_validate_state_from_oauth_cookie_if_session_was_lost(
+    client,
+    monkeypatch,
+):
+    monkeypatch.setattr(settings, "google_oauth_client_id", "client-id")
+    monkeypatch.setattr(settings, "google_oauth_client_secret", "client-secret")
+    start_response = client.get("/auth/google/start", follow_redirects=False)
+    state = parse_qs(urlparse(start_response.headers["location"]).query)["state"][0]
+    auth_service._sessions.clear()
+
+    monkeypatch.setattr(
+        auth_service,
+        "exchange_code",
+        lambda oauth_settings, code: OAuthToken(
+            access_token="access-token",
+            scope=GMAIL_METADATA_SCOPE,
+            expires_at=datetime.now(UTC) + timedelta(hours=1),
+        ),
+    )
+    monkeypatch.setattr(auth_service, "fetch_unread_count", lambda token: 42)
+
+    callback_response = client.get(
+        f"/auth/google/callback?code=auth-code&state={state}",
+        follow_redirects=False,
+    )
+    dashboard_response = client.get("/")
+
+    assert callback_response.status_code == 303
+    assert "Connected" in dashboard_response.text
+
+
+def test_unread_count_fetches_gmail_unread_label(client, monkeypatch):
+    session_id, session = auth_service.create_session()
+    session.token = OAuthToken(
+        access_token="access-token",
+        expires_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    client.cookies.set(settings.session_cookie_name, session_id)
+    monkeypatch.setattr(
+        auth_service,
+        "fetch_unread_count",
+        lambda token: 42,
+    )
+
+    response = client.get("/gmail/unread-count")
+
+    assert response.status_code == 200
+    assert "Unread email" in response.text
+    assert ">42<" in response.text
+
+
+def test_unread_count_requires_connected_gmail_session(client):
+    response = client.get("/gmail/unread-count")
+
+    assert response.status_code == 200
+    assert "Unread email" in response.text
+    assert ">--<" in response.text
 
 
 def test_callback_rejects_state_mismatch(client, monkeypatch):

@@ -10,6 +10,7 @@ from app.config import Settings
 
 GMAIL_METADATA_SCOPE = "https://www.googleapis.com/auth/gmail.metadata"
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+GMAIL_API_URL = "https://gmail.googleapis.com/gmail/v1"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 
 
@@ -76,15 +77,20 @@ class AuthService:
         *,
         code: str,
         state: str,
+        fallback_state: str | None = None,
     ) -> None:
-        if not session.csrf_state or not secrets.compare_digest(session.csrf_state, state):
+        valid_state = bool(
+            (session.csrf_state and secrets.compare_digest(session.csrf_state, state))
+            or (fallback_state and secrets.compare_digest(fallback_state, state))
+        )
+        if not valid_state:
             session.error = "Google sign-in could not be verified. Please try again."
             return
 
         try:
             session.token = self.exchange_code(settings, code)
             session.error = None
-        except httpx.HTTPError:
+        except (httpx.HTTPError, KeyError, ValueError):
             session.error = "Google token exchange failed. Please try again."
         finally:
             session.csrf_state = None
@@ -111,6 +117,19 @@ class AuthService:
             token_type=payload.get("token_type", "Bearer"),
             expires_at=datetime.now(UTC) + timedelta(seconds=expires_in),
         )
+
+    def fetch_unread_count(self, token: OAuthToken) -> int:
+        response = httpx.get(
+            f"{GMAIL_API_URL}/users/me/labels/UNREAD",
+            headers={
+                "Authorization": f"{token.token_type} {token.access_token}",
+            },
+            params={"fields": "messagesUnread"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload: dict[str, Any] = response.json()
+        return int(payload.get("messagesUnread", 0))
 
     def connection_context(self, session: AuthSession | None, configured: bool) -> dict[str, Any]:
         if not configured:

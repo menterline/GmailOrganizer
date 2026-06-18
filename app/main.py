@@ -1,3 +1,4 @@
+import httpx
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -25,6 +26,24 @@ def session_cookie_params() -> dict[str, object]:
     }
 
 
+def oauth_state_cookie_name() -> str:
+    return f"{settings.session_cookie_name}_oauth_state"
+
+
+def unread_count_context(session) -> dict[str, object]:
+    context: dict[str, object] = {
+        "gmail_connected": bool(session and session.token),
+        "unread_count": None,
+        "unread_error": None,
+    }
+    if session and session.token:
+        try:
+            context["unread_count"] = auth_service.fetch_unread_count(session.token)
+        except (httpx.HTTPError, ValueError):
+            context["unread_error"] = "Could not fetch unread count."
+    return context
+
+
 def dashboard_context(request: Request) -> dict[str, object]:
     session = auth_service.get_session(
         request.cookies.get(settings.session_cookie_name),
@@ -46,6 +65,7 @@ def dashboard_context(request: Request) -> dict[str, object]:
                 "enabled": gmail_connected,
             },
         ],
+        **unread_count_context(session),
         **connection_context,
     }
 
@@ -73,6 +93,18 @@ def auth_status(request: Request):
     )
 
 
+@app.get("/gmail/unread-count")
+def unread_count(request: Request):
+    session = auth_service.get_session(
+        request.cookies.get(settings.session_cookie_name),
+    )
+    return templates.TemplateResponse(
+        request,
+        "fragments/unread_count.html",
+        unread_count_context(session),
+    )
+
+
 @app.get("/auth/google/start")
 def google_auth_start(request: Request):
     if not oauth_is_configured():
@@ -88,6 +120,13 @@ def google_auth_start(request: Request):
         session_id,
         **session_cookie_params(),
     )
+    if auth_session.csrf_state:
+        response.set_cookie(
+            oauth_state_cookie_name(),
+            auth_session.csrf_state,
+            max_age=600,
+            **session_cookie_params(),
+        )
     return response
 
 
@@ -109,6 +148,7 @@ def google_auth_callback(
             auth_session,
             code=code,
             state=state,
+            fallback_state=request.cookies.get(oauth_state_cookie_name()),
         )
     else:
         auth_session.error = "Google did not return an authorization code."
@@ -119,6 +159,7 @@ def google_auth_callback(
         session_id,
         **session_cookie_params(),
     )
+    response.delete_cookie(oauth_state_cookie_name())
     return response
 
 
@@ -127,4 +168,5 @@ def logout(request: Request):
     auth_service.discard_session(request.cookies.get(settings.session_cookie_name))
     response: Response = RedirectResponse(url="/", status_code=303)
     response.delete_cookie(settings.session_cookie_name)
+    response.delete_cookie(oauth_state_cookie_name())
     return response

@@ -138,7 +138,29 @@ p {
 
 .connect-panel p {
   max-width: 700px;
-  margin-bottom: 0;
+  margin-bottom: 12px;
+}
+
+.unread-count {
+  width: fit-content;
+  min-width: 170px;
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--bg);
+}
+
+.unread-count span,
+.unread-count small {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.unread-count strong {
+  font-size: 1.7rem;
+  line-height: 1;
 }
 
 .button,
