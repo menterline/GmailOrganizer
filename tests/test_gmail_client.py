@@ -94,7 +94,7 @@ def test_search_messages_paginates_and_applies_time_range(monkeypatch):
 
     assert [message.id for message in result.messages] == ["m1", "m2", "m3"]
     assert result.result_size_estimate == 3
-    assert calls[0]["q"] == "in:inbox after:2026/06/01 before:2026/06/18"
+    assert calls[0]["q"] == "after:2026/06/01 before:2026/06/18"
     assert calls[0]["maxResults"] == 3
     assert calls[1]["pageToken"] == "next-page"
     assert calls[1]["maxResults"] == 2

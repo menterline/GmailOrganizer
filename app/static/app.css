@@ -82,6 +82,7 @@ p {
 .connect-panel,
 .scan-panel,
 .scan-results,
+.organizer-results,
 .action-card {
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -182,8 +183,14 @@ p {
   padding: 24px;
 }
 
-.scan-results.empty {
+.scan-results.empty,
+.organizer-results.empty {
   display: none;
+}
+
+.organizer-results {
+  margin-top: 16px;
+  padding: 24px;
 }
 
 .message-list {
@@ -209,6 +216,60 @@ p {
 .message-row time {
   color: var(--muted);
   font-size: 0.9rem;
+}
+
+.organize-form {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.proposal-list {
+  display: grid;
+  gap: 12px;
+}
+
+.proposal-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.proposal-row strong,
+.proposal-row span {
+  display: block;
+}
+
+.proposal-row p,
+.proposal-row span,
+.proposal-meta {
+  color: var(--muted);
+}
+
+.proposal-meta {
+  min-width: 150px;
+  font-size: 0.9rem;
+  text-align: right;
+}
+
+.label-list {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.label-list span {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 700;
 }
 
 .htmx-indicator {
@@ -331,9 +392,18 @@ button:disabled {
   }
 
   .scan-panel form,
-  .message-row {
+  .message-row,
+  .proposal-row {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .proposal-row {
+    display: flex;
+  }
+
+  .proposal-meta {
+    text-align: left;
   }
 
   .actions {

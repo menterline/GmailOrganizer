@@ -27,8 +27,8 @@ python -m pip install -e ".[dev]"
 
 ## Local Environment
 
-Runtime configuration is loaded from environment variables. For local development,
-keep them in `.local-env` and source that file before starting the app:
+Runtime configuration is loaded from environment variables. If you keep local
+values in `.local-env`, source that file before starting the app:
 
 ```bash
 source .local-env
@@ -40,12 +40,16 @@ Expected variables:
 export GOOGLE_OAUTH_CLIENT_ID="your-google-oauth-client-id"
 export GOOGLE_OAUTH_CLIENT_SECRET="your-google-oauth-client-secret"
 export GOOGLE_OAUTH_REDIRECT_URI="http://localhost:8000/auth/google/callback"
+export ANTHROPIC_API_KEY="your-anthropic-api-key"
 ```
 
 Optional variable:
 
 ```bash
 export SESSION_COOKIE_NAME="gmail_organizer_session"
+export AI_PROVIDER="anthropic"
+export ANTHROPIC_MODEL="claude-sonnet-4-6"
+export ORGANIZER_SAMPLE_LIMIT="5"
 ```
 
 `.local-env` is intentionally ignored by git because it contains local secrets.

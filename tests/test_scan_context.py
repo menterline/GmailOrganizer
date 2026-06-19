@@ -2,14 +2,20 @@ from datetime import UTC, datetime, timedelta
 
 from app.gmail_auth import AuthSession, OAuthToken
 from app.gmail_client import GmailMessageMetadata, GmailMessageRef, GmailSearchResult
+from app.ai_client import LabelProposal
 from app.main import (
     auth_service,
     create_scan_job,
+    create_organize_job,
     gmail_client,
     inbox_scan_context,
+    organize_context,
     run_scan_job,
+    run_organize_job,
     scan_jobs,
     scan_jobs_lock,
+    organize_jobs,
+    organize_jobs_lock,
     templates,
 )
 
@@ -151,3 +157,128 @@ def test_scan_results_fragment_renders_metadata_only_samples():
     assert "Metadata sample" in html
     assert "Sender &lt;sender@example.com&gt;" in html
     assert "metadata-only samples" in html
+
+
+def test_organize_context_returns_label_proposals(monkeypatch):
+    session = AuthSession(token=token())
+
+    monkeypatch.setattr(
+        gmail_client,
+        "fetch_messages_metadata",
+        lambda token, message_ids: [
+            GmailMessageMetadata(
+                id="m1",
+                thread_id="t1",
+                label_ids=["INBOX"],
+                internal_date=None,
+                headers={"subject": "Receipt", "from": "store@example.com"},
+            )
+        ],
+    )
+
+    class FakeAIClient:
+        def propose_labels(self, messages):
+            return [
+                LabelProposal(
+                    message_id="m1",
+                    proposed_labels=["Receipts"],
+                    confidence=0.95,
+                    reason="Store receipt.",
+                    archive=True,
+                )
+            ]
+
+    monkeypatch.setattr("app.main.build_ai_client", lambda settings: FakeAIClient())
+
+    context = organize_context(session, ["m1"])
+
+    assert context["organize_error"] is None
+    assert context["organize_proposals"][0].proposed_labels == ["Receipts"]
+    assert context["organize_messages"]["m1"].subject == "Receipt"
+
+
+def test_organize_context_sends_all_selected_messages(monkeypatch):
+    session = AuthSession(token=token())
+    seen_message_ids = []
+
+    def fake_fetch_metadata(token, message_ids):
+        seen_message_ids.extend(message_ids)
+        return [
+            GmailMessageMetadata(
+                id=message_id,
+                thread_id=f"t{index}",
+                label_ids=["INBOX"],
+                internal_date=None,
+                headers={"subject": f"Message {index}"},
+            )
+            for index, message_id in enumerate(message_ids, start=1)
+        ]
+
+    monkeypatch.setattr(gmail_client, "fetch_messages_metadata", fake_fetch_metadata)
+    monkeypatch.setattr(
+        "app.main.build_ai_client",
+        lambda settings: type(
+            "FakeAIClient",
+            (),
+            {
+                "propose_labels": lambda self, messages: [
+                    LabelProposal(
+                        message_id="m1",
+                        proposed_labels=["Needs Review"],
+                        confidence=0.7,
+                        reason="Debug first message.",
+                        archive=False,
+                    )
+                ]
+            },
+        )(),
+    )
+
+    organize_context(session, ["m1", "m2", "m3"])
+
+    assert seen_message_ids == ["m1", "m2", "m3"]
+
+
+def test_organize_context_shows_debug_error(monkeypatch):
+    session = AuthSession(token=token())
+    monkeypatch.setattr(
+        gmail_client,
+        "fetch_messages_metadata",
+        lambda token, message_ids: (_ for _ in ()).throw(ValueError("bad metadata")),
+    )
+
+    context = organize_context(session, ["m1"])
+
+    assert context["organize_error"] == (
+        "Could not generate label proposals: ValueError: bad metadata"
+    )
+
+
+def test_organize_job_runs_to_completed_context(monkeypatch):
+    with organize_jobs_lock:
+        organize_jobs.clear()
+    auth_service._sessions.clear()
+    session_id, session = auth_service.create_session()
+    session.token = token()
+    monkeypatch.setattr(
+        "app.main.organize_context",
+        lambda session, message_ids: {
+            "organize_error": None,
+            "organize_proposals": [
+                LabelProposal(
+                    message_id="m1",
+                    proposed_labels=["Work"],
+                    confidence=0.9,
+                    reason="Work sender.",
+                    archive=False,
+                )
+            ],
+            "organize_messages": {},
+        },
+    )
+
+    job = create_organize_job(session_id, message_ids=["m1"])
+    run_organize_job(job.id)
+
+    assert organize_jobs[job.id].status == "completed"
+    assert organize_jobs[job.id].context["organize_proposals"][0].proposed_labels == ["Work"]

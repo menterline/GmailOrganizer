@@ -1,0 +1,36 @@
+<section id="organizer-results" class="organizer-results" aria-live="polite">
+  <h2>Label proposals</h2>
+  {% if organize_error %}
+    <p>{{ organize_error }}</p>
+  {% elif organize_proposals %}
+    <div class="proposal-list">
+      {% for proposal in organize_proposals %}
+        {% set message = organize_messages.get(proposal.message_id) %}
+        <article class="proposal-row">
+          <div>
+            <strong>{{ message.subject if message else proposal.message_id }}</strong>
+            {% if message %}
+              <span>{{ message.sender or "Unknown sender" }}</span>
+            {% endif %}
+            <p>{{ proposal.reason }}</p>
+          </div>
+          <div class="proposal-meta">
+            <span>{{ "%.0f"|format(proposal.confidence * 100) }}%</span>
+            {% if proposal.archive %}
+              <span>Archive after labeling</span>
+            {% else %}
+              <span>Keep in inbox</span>
+            {% endif %}
+          </div>
+          <div class="label-list" aria-label="Proposed labels">
+            {% for label in proposal.proposed_labels %}
+              <span>{{ label }}</span>
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>No label proposals returned.</p>
+  {% endif %}
+</section>

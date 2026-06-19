@@ -39,6 +39,7 @@ class AuthSession:
 class AuthService:
     def __init__(self) -> None:
         self._sessions: dict[str, AuthSession] = {}
+        self._oauth_states: dict[str, str] = {}
 
     def create_session(self) -> tuple[str, AuthSession]:
         session_id = secrets.token_urlsafe(32)
@@ -66,8 +67,14 @@ class AuthService:
             return None
         return session.token
 
-    def start_authorization(self, settings: Settings, session: AuthSession) -> str:
+    def start_authorization(
+        self,
+        settings: Settings,
+        session_id: str,
+        session: AuthSession,
+    ) -> str:
         session.csrf_state = secrets.token_urlsafe(32)
+        self._oauth_states[session.csrf_state] = session_id
         session.error = None
         params = {
             "client_id": settings.google_oauth_client_id,
@@ -79,6 +86,11 @@ class AuthService:
             "prompt": "consent",
         }
         return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
+
+    def session_id_for_state(self, state: str | None) -> str | None:
+        if not state:
+            return None
+        return self._oauth_states.get(state)
 
     def complete_authorization(
         self,
@@ -103,6 +115,8 @@ class AuthService:
         except (httpx.HTTPError, KeyError, ValueError):
             session.error = "Google token exchange failed. Please try again."
         finally:
+            if session.csrf_state:
+                self._oauth_states.pop(session.csrf_state, None)
             session.csrf_state = None
 
     def exchange_code(self, settings: Settings, code: str) -> OAuthToken:

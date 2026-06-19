@@ -8,10 +8,15 @@ from pydantic import BaseModel
 class Settings(BaseModel):
     app_name: str = "Gmail Organizer"
     base_dir: Path = Path(__file__).resolve().parent
+    project_dir: Path = Path(__file__).resolve().parent.parent
     google_oauth_client_id: str | None = None
     google_oauth_client_secret: str | None = None
     google_oauth_redirect_uri: str = "http://localhost:8000/auth/google/callback"
     session_cookie_name: str = "gmail_organizer_session"
+    ai_provider: str = "anthropic"
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-sonnet-4-6"
+    organizer_sample_limit: int = 5
 
     @property
     def templates_dir(self) -> Path:
@@ -35,4 +40,8 @@ def get_settings() -> Settings:
             "SESSION_COOKIE_NAME",
             "gmail_organizer_session",
         ),
+        ai_provider=os.getenv("AI_PROVIDER", "anthropic"),
+        anthropic_api_key=os.getenv("ANTHROPIC_API_KEY"),
+        anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-6"),
+        organizer_sample_limit=int(os.getenv("ORGANIZER_SAMPLE_LIMIT", "5")),
     )

@@ -1,0 +1,22 @@
+<section
+  id="organizer-results"
+  class="organizer-results scan-loading"
+  aria-live="polite"
+  hx-get="/organize/status/{{ job.id }}"
+  hx-trigger="load delay:1s"
+  hx-swap="outerHTML"
+>
+  <div class="loading-row">
+    <span class="spinner" aria-hidden="true"></span>
+    <div>
+      <h2>Label proposals</h2>
+      <p>
+        {% if job.status == "running" %}
+          Asking Claude to organize metadata...
+        {% else %}
+          Starting organizer...
+        {% endif %}
+      </p>
+    </div>
+  </div>
+</section>

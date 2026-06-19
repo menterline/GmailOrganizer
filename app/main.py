@@ -10,8 +10,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.config import get_settings
+from app.ai_client import AIClientError, build_ai_client
 from app.gmail_client import gmail_client
 from app.gmail_auth import auth_service
+from app.organizer_agent import propose_organization
 
 settings = get_settings()
 templates = Jinja2Templates(directory=str(settings.templates_dir))
@@ -31,8 +33,20 @@ class ScanJob:
     created_at: datetime = field(default_factory=datetime.now)
 
 
+@dataclass
+class OrganizeJob:
+    id: str
+    session_id: str
+    message_ids: list[str]
+    status: str = "pending"
+    context: dict[str, object] | None = None
+    created_at: datetime = field(default_factory=datetime.now)
+
+
 scan_jobs: dict[str, ScanJob] = {}
 scan_jobs_lock = Lock()
+organize_jobs: dict[str, OrganizeJob] = {}
+organize_jobs_lock = Lock()
 
 
 def oauth_is_configured() -> bool:
@@ -49,6 +63,10 @@ def session_cookie_params() -> dict[str, object]:
 
 def oauth_state_cookie_name() -> str:
     return f"{settings.session_cookie_name}_oauth_state"
+
+
+def oauth_session_cookie_name() -> str:
+    return f"{settings.session_cookie_name}_oauth_session"
 
 
 def unread_count_context(session) -> dict[str, object]:
@@ -143,6 +161,67 @@ def run_scan_job(job_id: str) -> None:
             return
         job.context = context
         job.status = "error" if context.get("scan_error") else "completed"
+
+
+def organize_context(session, message_ids: list[str]) -> dict[str, object]:
+    token = auth_service.active_token(session)
+    context: dict[str, object] = {
+        "organize_error": None,
+        "organize_proposals": [],
+        "organize_messages": {},
+    }
+    if not token:
+        context["organize_error"] = (
+            "Gmail access expired. Reconnect Gmail before organizing messages."
+            if session and session.token
+            else "Connect Gmail before organizing messages."
+        )
+        return context
+    if not message_ids:
+        context["organize_error"] = "Scan the inbox before organizing messages."
+        return context
+
+    try:
+        messages = gmail_client.fetch_messages_metadata(token, message_ids)
+        proposals = propose_organization(build_ai_client(settings), messages)
+    except (AIClientError, httpx.HTTPError, KeyError, ValueError) as exc:
+        context["organize_error"] = (
+            f"Could not generate label proposals: {type(exc).__name__}: {exc}"
+        )
+        return context
+
+    context["organize_proposals"] = proposals
+    context["organize_messages"] = {message.id: message for message in messages}
+    return context
+
+
+def create_organize_job(session_id: str, *, message_ids: list[str]) -> OrganizeJob:
+    job = OrganizeJob(
+        id=uuid4().hex,
+        session_id=session_id,
+        message_ids=message_ids,
+    )
+    with organize_jobs_lock:
+        organize_jobs[job.id] = job
+    return job
+
+
+def run_organize_job(job_id: str) -> None:
+    with organize_jobs_lock:
+        job = organize_jobs.get(job_id)
+        if job is None:
+            return
+        job.status = "running"
+
+    session = auth_service.get_session(job.session_id)
+    context = organize_context(session, job.message_ids)
+
+    with organize_jobs_lock:
+        job = organize_jobs.get(job_id)
+        if job is None:
+            return
+        job.context = context
+        job.status = "error" if context.get("organize_error") else "completed"
 
 
 def dashboard_context(request: Request) -> dict[str, object]:
@@ -277,6 +356,57 @@ def gmail_scan_status(request: Request, job_id: str):
     )
 
 
+@app.get("/organize/start")
+def organize_start(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    message_ids: list[str] = Query(default=[]),
+):
+    session_id = request.cookies.get(settings.session_cookie_name)
+    session = auth_service.get_session(session_id)
+    if not session_id or not auth_service.active_token(session):
+        return templates.TemplateResponse(
+            request,
+            "fragments/organizer_results.html",
+            organize_context(session, message_ids),
+        )
+
+    job = create_organize_job(session_id, message_ids=message_ids)
+    background_tasks.add_task(run_organize_job, job.id)
+    return templates.TemplateResponse(
+        request,
+        "fragments/organizer_job.html",
+        {"job": job},
+    )
+
+
+@app.get("/organize/status/{job_id}")
+def organize_status(request: Request, job_id: str):
+    with organize_jobs_lock:
+        job = organize_jobs.get(job_id)
+    if job is None:
+        return templates.TemplateResponse(
+            request,
+            "fragments/organizer_results.html",
+            {
+                "organize_error": "Organizer job was not found.",
+                "organize_proposals": [],
+                "organize_messages": {},
+            },
+        )
+    if job.status in {"completed", "error"} and job.context:
+        return templates.TemplateResponse(
+            request,
+            "fragments/organizer_results.html",
+            job.context,
+        )
+    return templates.TemplateResponse(
+        request,
+        "fragments/organizer_job.html",
+        {"job": job},
+    )
+
+
 @app.get("/auth/google/start")
 def google_auth_start(request: Request):
     if not oauth_is_configured():
@@ -285,7 +415,11 @@ def google_auth_start(request: Request):
     session_id, auth_session = auth_service.get_or_create_session(
         request.cookies.get(settings.session_cookie_name),
     )
-    authorization_url = auth_service.start_authorization(settings, auth_session)
+    authorization_url = auth_service.start_authorization(
+        settings,
+        session_id,
+        auth_session,
+    )
     response = RedirectResponse(url=authorization_url, status_code=303)
     response.set_cookie(
         settings.session_cookie_name,
@@ -299,6 +433,12 @@ def google_auth_start(request: Request):
             max_age=600,
             **session_cookie_params(),
         )
+        response.set_cookie(
+            oauth_session_cookie_name(),
+            session_id,
+            max_age=600,
+            **session_cookie_params(),
+        )
     return response
 
 
@@ -309,9 +449,12 @@ def google_auth_callback(
     state: str | None = Query(default=None),
     error: str | None = Query(default=None),
 ):
-    session_id, auth_session = auth_service.get_or_create_session(
-        request.cookies.get(settings.session_cookie_name),
+    callback_session_id = (
+        request.cookies.get(oauth_session_cookie_name())
+        or request.cookies.get(settings.session_cookie_name)
+        or auth_service.session_id_for_state(state)
     )
+    session_id, auth_session = auth_service.get_or_create_session(callback_session_id)
     if error:
         auth_session.error = f"Google authorization failed: {error}."
     elif code and state:
@@ -332,6 +475,7 @@ def google_auth_callback(
         **session_cookie_params(),
     )
     response.delete_cookie(oauth_state_cookie_name())
+    response.delete_cookie(oauth_session_cookie_name())
     return response
 
 
@@ -341,4 +485,5 @@ def logout(request: Request):
     response: Response = RedirectResponse(url="/", status_code=303)
     response.delete_cookie(settings.session_cookie_name)
     response.delete_cookie(oauth_state_cookie_name())
+    response.delete_cookie(oauth_session_cookie_name())
     return response
