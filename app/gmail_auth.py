@@ -9,6 +9,7 @@ import httpx
 from app.config import Settings
 
 GMAIL_METADATA_SCOPE = "https://www.googleapis.com/auth/gmail.metadata"
+GOOGLE_IDENTITY_SCOPES = ("openid", "profile", "email")
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 
@@ -80,7 +81,7 @@ class AuthService:
             "client_id": settings.google_oauth_client_id,
             "redirect_uri": settings.google_oauth_redirect_uri,
             "response_type": "code",
-            "scope": GMAIL_METADATA_SCOPE,
+            "scope": " ".join((GMAIL_METADATA_SCOPE, *GOOGLE_IDENTITY_SCOPES)),
             "state": session.csrf_state,
             "access_type": "offline",
             "prompt": "consent",

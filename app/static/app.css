@@ -378,6 +378,57 @@ p {
   line-height: 1;
 }
 
+.account-summary {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.profile-card {
+  min-width: min(100%, 300px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--bg);
+}
+
+.profile-card img,
+.profile-avatar {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 999px;
+}
+
+.profile-card img {
+  object-fit: cover;
+}
+
+.profile-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-weight: 800;
+}
+
+.profile-card span,
+.profile-card small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.profile-card strong {
+  display: block;
+  color: var(--ink);
+}
+
 .button,
 button {
   min-height: 42px;

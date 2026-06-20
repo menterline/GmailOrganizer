@@ -4,8 +4,10 @@ from app.gmail_auth import AuthSession, OAuthToken
 from app.gmail_client import GmailMessageMetadata, GmailMessageRef, GmailSearchResult
 from app.ai_client import LabelProposal
 from app.app_context import templates
+from app.dashboard_service import gmail_profile_context
 from app.gmail_auth import auth_service
 from app.gmail_client import gmail_client
+from app.google_profile import GoogleProfile, google_profile_client
 from app.workflows import organize_workflow, scan_workflow
 
 
@@ -79,6 +81,31 @@ def test_inbox_scan_context_rejects_expired_token():
 
     assert context["scan_error"] == "Gmail access expired. Reconnect Gmail before scanning the inbox."
     assert context["scan_messages"] == []
+
+
+def test_gmail_profile_context_includes_google_identity_when_scope_allows(monkeypatch):
+    session = AuthSession(token=token())
+    session.token.scope = "https://www.googleapis.com/auth/gmail.metadata openid profile email"
+    monkeypatch.setattr(
+        gmail_client,
+        "fetch_profile",
+        lambda token: type("Profile", (), {"email_address": "gmail@example.com"})(),
+    )
+    monkeypatch.setattr(
+        google_profile_client,
+        "fetch_profile",
+        lambda token: GoogleProfile(
+            email="me@example.com",
+            name="Menter Line",
+            picture_url="https://example.com/me.jpg",
+        ),
+    )
+
+    context = gmail_profile_context(session)
+
+    assert context["account_email"] == "me@example.com"
+    assert context["account_name"] == "Menter Line"
+    assert context["account_picture_url"] == "https://example.com/me.jpg"
 
 
 def test_scan_job_runs_to_completed_context(monkeypatch):

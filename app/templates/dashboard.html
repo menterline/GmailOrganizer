@@ -20,9 +20,25 @@
             Gmail is connected{% if account_email %} as {{ account_email }}{% endif %}.
             Restarting the local server will require reconnecting.
           </p>
-          {% include "fragments/unread_count.html" %}
+          <div class="account-summary">
+            <div class="profile-card">
+              {% if account_picture_url %}
+                <img src="{{ account_picture_url }}" alt="" referrerpolicy="no-referrer">
+              {% else %}
+                <span class="profile-avatar" aria-hidden="true">{{ (account_name or account_email or "G")[:1] }}</span>
+              {% endif %}
+              <div>
+                <span>Google account</span>
+                <strong>{{ account_name or account_email or "Connected" }}</strong>
+                {% if account_name and account_email %}
+                  <small>{{ account_email }}</small>
+                {% endif %}
+              </div>
+            </div>
+            {% include "fragments/unread_count.html" %}
+          </div>
         {% elif gmail_configured %}
-          <p>Start by connecting a Google account. This app requests Gmail metadata access first.</p>
+          <p>Start by connecting a Google account. This app requests Gmail metadata access and basic Google profile info.</p>
         {% else %}
           <p>Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code>, then restart the app.</p>
         {% endif %}

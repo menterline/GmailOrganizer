@@ -4,6 +4,7 @@ from fastapi import Request
 from app.app_context import settings
 from app.gmail_auth import auth_service
 from app.gmail_client import gmail_client
+from app.google_profile import google_profile_client
 
 
 def oauth_is_configured() -> bool:
@@ -29,6 +30,8 @@ def gmail_profile_context(session) -> dict[str, object]:
     token = auth_service.active_token(session)
     context: dict[str, object] = {
         "account_email": None,
+        "account_name": None,
+        "account_picture_url": None,
         "profile_error": None,
     }
     if token:
@@ -37,7 +40,20 @@ def gmail_profile_context(session) -> dict[str, object]:
             context["account_email"] = profile.email_address
         except (httpx.HTTPError, KeyError, ValueError):
             context["profile_error"] = "Could not fetch Gmail profile."
+        if _token_has_google_profile_scope(token):
+            try:
+                google_profile = google_profile_client.fetch_profile(token)
+                context["account_email"] = google_profile.email or context["account_email"]
+                context["account_name"] = google_profile.name
+                context["account_picture_url"] = google_profile.picture_url
+            except (httpx.HTTPError, KeyError, ValueError):
+                pass
     return context
+
+
+def _token_has_google_profile_scope(token) -> bool:
+    scopes = set((token.scope or "").split())
+    return bool(scopes & {"openid", "profile", "email"})
 
 
 def dashboard_context(request: Request) -> dict[str, object]:
