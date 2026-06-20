@@ -23,5 +23,5 @@ def normalize_proposal(proposal: LabelProposal) -> LabelProposal:
         proposed_labels=labels,
         confidence=proposal.confidence,
         reason=proposal.reason,
-        archive=proposal.archive,
+        archive=False,
     )

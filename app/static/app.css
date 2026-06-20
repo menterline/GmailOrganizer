@@ -240,6 +240,13 @@ p {
   gap: 12px;
 }
 
+.proposal-list-scroll {
+  max-height: 600px;
+  overflow-y: auto;
+  border-block: 1px solid var(--border);
+  padding-block: 12px;
+}
+
 .label-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

@@ -10,8 +10,7 @@ ORGANIZER_PROMPT = """You organize Gmail inbox metadata.
 Use only the metadata provided. Do not infer from message body or snippets.
 Suggest practical labels for inbox zero workflows, such as Needs Reply, Finance,
 Receipts, Travel, Newsletters, Accounts, Work, Personal, Calendar, Shipping, or
-Needs Review. Suggest archive=true only when the message is likely informational
-and not awaiting user action.
+Needs Review. Do not suggest archiving. This agent only proposes labels.
 Return one concise label proposal for every message below.
 """
 
@@ -25,11 +24,6 @@ class OrganizerProposal(BaseModel):
         description="Confidence from 0.0 to 1.0.",
     )
     reason: str = Field(description="Short metadata-only reason for the proposal.")
-    archive: bool = Field(
-        default=False,
-        description="Whether the message can likely leave the inbox after labeling.",
-    )
-
 
 class OrganizerResponse(BaseModel):
     proposals: list[OrganizerProposal]
@@ -63,7 +57,7 @@ class StrandsAnthropicAIClient:
                 proposed_labels=item.proposed_labels,
                 confidence=item.confidence,
                 reason=item.reason,
-                archive=item.archive,
+                archive=False,
             )
             for item in response.proposals
             if item.message_id

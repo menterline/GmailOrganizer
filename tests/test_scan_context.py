@@ -214,6 +214,7 @@ def test_organize_context_returns_label_proposals(monkeypatch):
 
     assert context["organize_error"] is None
     assert context["organize_proposals"][0].proposed_labels == ["Receipts"]
+    assert context["organize_proposals"][0].archive is False
     assert context["auto_label_count"] == 1
     assert context["review_count"] == 0
     assert context["label_summary"][0].label == "Receipts"

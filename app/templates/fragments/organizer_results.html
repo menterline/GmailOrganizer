@@ -36,11 +36,6 @@
         </div>
         <div class="proposal-meta">
           <span>{{ "%.0f"|format(proposal.confidence * 100) }}%</span>
-          {% if proposal.archive %}
-          <span>Archive after labeling</span>
-          {% else %}
-          <span>Keep in inbox</span>
-          {% endif %}
         </div>
         <div class="label-list" aria-label="Proposed labels">
           {% for label in proposal.proposed_labels %}
@@ -55,32 +50,29 @@
 
   <details class="review-details">
     <summary>Show all message-level proposed labels</summary>
-    <div class="proposal-list">
-      {% for proposal in organize_proposals %}
-      {% set message = organize_messages.get(proposal.message_id) %}
-      <article class="proposal-row">
-        <div>
-          <strong>{{ message.subject if message else proposal.message_id }}</strong>
-          {% if message %}
-          <span>{{ message.sender or "Unknown sender" }}</span>
-          {% endif %}
-          <p>{{ proposal.reason }}</p>
-        </div>
-        <div class="proposal-meta">
-          <span>{{ "%.0f"|format(proposal.confidence * 100) }}%</span>
-          {% if proposal.archive %}
-          <span>Archive after labeling</span>
-          {% else %}
-          <span>Keep in inbox</span>
-          {% endif %}
-        </div>
-        <div class="label-list" aria-label="Proposed labels">
-          {% for label in proposal.proposed_labels %}
-          <span>{{ label }}</span>
-          {% endfor %}
-        </div>
-      </article>
-      {% endfor %}
+    <div class="proposal-list-scroll">
+      <div class="proposal-list">
+        {% for proposal in organize_proposals %}
+        {% set message = organize_messages.get(proposal.message_id) %}
+        <article class="proposal-row">
+          <div>
+            <strong>{{ message.subject if message else proposal.message_id }}</strong>
+            {% if message %}
+            <span>{{ message.sender or "Unknown sender" }}</span>
+            {% endif %}
+            <p>{{ proposal.reason }}</p>
+          </div>
+          <div class="proposal-meta">
+            <span>{{ "%.0f"|format(proposal.confidence * 100) }}%</span>
+          </div>
+          <div class="label-list" aria-label="Proposed labels">
+            {% for label in proposal.proposed_labels %}
+            <span>{{ label }}</span>
+            {% endfor %}
+          </div>
+        </article>
+        {% endfor %}
+      </div>
     </div>
   </details>
   {% else %}

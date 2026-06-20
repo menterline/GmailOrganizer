@@ -15,7 +15,7 @@ class FakeAIClient:
                 proposed_labels=["Finance", "Needs Review"],
                 confidence=0.88,
                 reason="Looks like a billing-related message.",
-                archive=False,
+                archive=True,
             )
         ]
 
@@ -40,6 +40,7 @@ def test_organizer_agent_sends_metadata_only_to_ai_client():
 
     assert proposals[0].message_id == "m1"
     assert proposals[0].proposed_labels == ["Finance", "Needs Review"]
+    assert proposals[0].archive is False
 
 
 def test_organizer_agent_adds_needs_review_to_low_confidence_proposals():
