@@ -4,8 +4,11 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from fastapi.testclient import TestClient
 
+from app.app_context import settings
 from app.gmail_auth import GMAIL_METADATA_SCOPE, OAuthToken
-from app.main import app, auth_service, gmail_client, settings
+from app.gmail_auth import auth_service
+from app.gmail_client import gmail_client
+from app.main import app
 
 
 @pytest.fixture

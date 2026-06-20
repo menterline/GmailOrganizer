@@ -3,21 +3,10 @@ from datetime import UTC, datetime, timedelta
 from app.gmail_auth import AuthSession, OAuthToken
 from app.gmail_client import GmailMessageMetadata, GmailMessageRef, GmailSearchResult
 from app.ai_client import LabelProposal
-from app.main import (
-    auth_service,
-    create_scan_job,
-    create_organize_job,
-    gmail_client,
-    inbox_scan_context,
-    organize_context,
-    run_scan_job,
-    run_organize_job,
-    scan_jobs,
-    scan_jobs_lock,
-    organize_jobs,
-    organize_jobs_lock,
-    templates,
-)
+from app.app_context import templates
+from app.gmail_auth import auth_service
+from app.gmail_client import gmail_client
+from app.workflows import organize_workflow, scan_workflow
 
 
 def token() -> OAuthToken:
@@ -59,7 +48,7 @@ def test_inbox_scan_context_fetches_metadata_samples(monkeypatch):
         ],
     )
 
-    context = inbox_scan_context(session, days=7, limit=5)
+    context = scan_workflow.inbox_context(session, days=7, limit=5)
 
     assert context["scan_error"] is None
     assert context["scan_result_size"] == 12
@@ -68,7 +57,7 @@ def test_inbox_scan_context_fetches_metadata_samples(monkeypatch):
 
 
 def test_inbox_scan_context_requires_connected_session():
-    context = inbox_scan_context(None)
+    context = scan_workflow.inbox_context(None)
 
     assert context["scan_error"] == "Connect Gmail before scanning the inbox."
     assert context["scan_messages"] == []
@@ -82,15 +71,15 @@ def test_inbox_scan_context_rejects_expired_token():
         ),
     )
 
-    context = inbox_scan_context(session)
+    context = scan_workflow.inbox_context(session)
 
     assert context["scan_error"] == "Gmail access expired. Reconnect Gmail before scanning the inbox."
     assert context["scan_messages"] == []
 
 
 def test_scan_job_runs_to_completed_context(monkeypatch):
-    with scan_jobs_lock:
-        scan_jobs.clear()
+    with scan_workflow.lock:
+        scan_workflow.jobs.clear()
     auth_service._sessions.clear()
     session_id, session = auth_service.create_session()
     session.token = token()
@@ -117,15 +106,15 @@ def test_scan_job_runs_to_completed_context(monkeypatch):
         ],
     )
 
-    job = create_scan_job(session_id, days=7, limit=5)
-    run_scan_job(job.id)
+    job = scan_workflow.create_job(session_id, days=7, limit=5)
+    scan_workflow.run_job(job.id)
 
-    assert scan_jobs[job.id].status == "completed"
-    assert scan_jobs[job.id].context["scan_messages"][0].subject == "Job result"
+    assert scan_workflow.jobs[job.id].status == "completed"
+    assert scan_workflow.jobs[job.id].context["scan_messages"][0].subject == "Job result"
 
 
 def test_scan_job_fragment_polls_until_result_is_ready():
-    job = create_scan_job("session-id", days=7, limit=5)
+    job = scan_workflow.create_job("session-id", days=7, limit=5)
 
     html = templates.env.get_template("fragments/scan_job.html").render(job=job)
 
@@ -188,9 +177,9 @@ def test_organize_context_returns_label_proposals(monkeypatch):
                 )
             ]
 
-    monkeypatch.setattr("app.main.build_ai_client", lambda settings: FakeAIClient())
+    monkeypatch.setattr("app.workflows.build_ai_client", lambda settings: FakeAIClient())
 
-    context = organize_context(session, ["m1"])
+    context = organize_workflow.organize_context(session, ["m1"])
 
     assert context["organize_error"] is None
     assert context["organize_proposals"][0].proposed_labels == ["Receipts"]
@@ -216,7 +205,7 @@ def test_organize_context_sends_all_selected_messages(monkeypatch):
 
     monkeypatch.setattr(gmail_client, "fetch_messages_metadata", fake_fetch_metadata)
     monkeypatch.setattr(
-        "app.main.build_ai_client",
+        "app.workflows.build_ai_client",
         lambda settings: type(
             "FakeAIClient",
             (),
@@ -234,7 +223,7 @@ def test_organize_context_sends_all_selected_messages(monkeypatch):
         )(),
     )
 
-    organize_context(session, ["m1", "m2", "m3"])
+    organize_workflow.organize_context(session, ["m1", "m2", "m3"])
 
     assert seen_message_ids == ["m1", "m2", "m3"]
 
@@ -247,7 +236,7 @@ def test_organize_context_shows_debug_error(monkeypatch):
         lambda token, message_ids: (_ for _ in ()).throw(ValueError("bad metadata")),
     )
 
-    context = organize_context(session, ["m1"])
+    context = organize_workflow.organize_context(session, ["m1"])
 
     assert context["organize_error"] == (
         "Could not generate label proposals: ValueError: bad metadata"
@@ -255,13 +244,14 @@ def test_organize_context_shows_debug_error(monkeypatch):
 
 
 def test_organize_job_runs_to_completed_context(monkeypatch):
-    with organize_jobs_lock:
-        organize_jobs.clear()
+    with organize_workflow.lock:
+        organize_workflow.jobs.clear()
     auth_service._sessions.clear()
     session_id, session = auth_service.create_session()
     session.token = token()
     monkeypatch.setattr(
-        "app.main.organize_context",
+        organize_workflow,
+        "organize_context",
         lambda session, message_ids: {
             "organize_error": None,
             "organize_proposals": [
@@ -277,8 +267,8 @@ def test_organize_job_runs_to_completed_context(monkeypatch):
         },
     )
 
-    job = create_organize_job(session_id, message_ids=["m1"])
-    run_organize_job(job.id)
+    job = organize_workflow.create_job(session_id, message_ids=["m1"])
+    organize_workflow.run_job(job.id)
 
-    assert organize_jobs[job.id].status == "completed"
-    assert organize_jobs[job.id].context["organize_proposals"][0].proposed_labels == ["Work"]
+    assert organize_workflow.jobs[job.id].status == "completed"
+    assert organize_workflow.jobs[job.id].context["organize_proposals"][0].proposed_labels == ["Work"]

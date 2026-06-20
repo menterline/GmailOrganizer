@@ -1,0 +1,57 @@
+from fastapi import APIRouter, BackgroundTasks, Query, Request
+
+from app.app_context import settings, templates
+from app.gmail_auth import auth_service
+from app.workflows import organize_workflow
+
+router = APIRouter()
+
+
+@router.get("/organize/start")
+def organize_start(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    message_ids: list[str] = Query(default=[]),
+):
+    session_id = request.cookies.get(settings.session_cookie_name)
+    session = auth_service.get_session(session_id)
+    if not session_id or not auth_service.active_token(session):
+        return templates.TemplateResponse(
+            request,
+            "fragments/organizer_results.html",
+            organize_workflow.organize_context(session, message_ids),
+        )
+
+    job = organize_workflow.create_job(session_id, message_ids=message_ids)
+    background_tasks.add_task(organize_workflow.run_job, job.id)
+    return templates.TemplateResponse(
+        request,
+        "fragments/organizer_job.html",
+        {"job": job},
+    )
+
+
+@router.get("/organize/status/{job_id}")
+def organize_status(request: Request, job_id: str):
+    job = organize_workflow.get_job(job_id)
+    if job is None:
+        return templates.TemplateResponse(
+            request,
+            "fragments/organizer_results.html",
+            {
+                "organize_error": "Organizer job was not found.",
+                "organize_proposals": [],
+                "organize_messages": {},
+            },
+        )
+    if job.status in {"completed", "error"} and job.context:
+        return templates.TemplateResponse(
+            request,
+            "fragments/organizer_results.html",
+            job.context,
+        )
+    return templates.TemplateResponse(
+        request,
+        "fragments/organizer_job.html",
+        {"job": job},
+    )

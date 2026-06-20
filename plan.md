@@ -35,6 +35,13 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - [x] Use HTMX for scan start, loading state, job status polling, and replacing the scan result area with returned HTML fragments.
    - [x] Test Gmail client behavior with mocks, expired-token reconnect handling, and UI scan rendering.
 
+- [x] **3b. Refactor App Entrypoint And Workflows**
+   - [x] Move scan and organize job state/workflow code out of `main.py` into smaller focused classes or modules.
+   - [x] Move Gmail dashboard/context-building helpers out of `main.py` so route handlers stay thin.
+   - [x] Keep `main.py` focused on app creation, route wiring, template responses, and starting the local app loop.
+   - [x] Preserve the existing FastAPI routes, HTMX fragments, and in-memory local-first behavior during the refactor.
+   - [x] Add or update focused tests for the extracted workflow classes without running the full hanging test suite.
+
 - [ ] **4. Add Organizer / Labeling Agent**
    - [x] Implement metadata-only label proposal logic.
    - [x] Load AI provider settings from local config, such as `AI_PROVIDER`, provider API key, and model name; do not provide hosted AI billing or shared provider credentials.
