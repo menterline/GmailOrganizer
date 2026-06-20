@@ -38,7 +38,7 @@
             {% include "fragments/unread_count.html" %}
           </div>
         {% elif gmail_configured %}
-          <p>Start by connecting a Google account. This app requests Gmail metadata access and basic Google profile info.</p>
+          <p>Start by connecting a Google account. This app requests Gmail label access and basic Google profile info.</p>
         {% else %}
           <p>Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code>, then restart the app.</p>
         {% endif %}

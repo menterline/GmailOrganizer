@@ -9,6 +9,7 @@ import httpx
 from app.config import Settings
 
 GMAIL_METADATA_SCOPE = "https://www.googleapis.com/auth/gmail.metadata"
+GMAIL_MODIFY_SCOPE = "https://www.googleapis.com/auth/gmail.modify"
 GOOGLE_IDENTITY_SCOPES = ("openid", "profile", "email")
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
@@ -81,7 +82,7 @@ class AuthService:
             "client_id": settings.google_oauth_client_id,
             "redirect_uri": settings.google_oauth_redirect_uri,
             "response_type": "code",
-            "scope": " ".join((GMAIL_METADATA_SCOPE, *GOOGLE_IDENTITY_SCOPES)),
+            "scope": " ".join((GMAIL_MODIFY_SCOPE, *GOOGLE_IDENTITY_SCOPES)),
             "state": session.csrf_state,
             "access_type": "offline",
             "prompt": "consent",
@@ -174,7 +175,7 @@ class AuthService:
                 "gmail_configured": True,
                 "connection_state": "connected",
                 "connection_title": "Connected",
-                "connection_message": "Gmail metadata access is active for this browser session.",
+                "connection_message": "Gmail label access is active for this browser session.",
             }
         return {
             "gmail_connected": False,

@@ -45,6 +45,11 @@ def metadata_for_ai(message: GmailMessageMetadata) -> AIEmailMetadata:
 
 
 def build_ai_client(settings: Settings) -> AIClient:
+    if settings.use_mock_labeler or settings.ai_provider == "mock":
+        from app.mock_ai_client import MockAIClient
+
+        return MockAIClient()
+
     if settings.ai_provider != "anthropic":
         raise AIClientError(f"Unsupported AI provider: {settings.ai_provider}.")
     if not settings.anthropic_api_key:

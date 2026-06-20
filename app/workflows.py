@@ -10,6 +10,7 @@ from app.app_context import settings
 from app.gmail_auth import auth_service
 from app.gmail_client import gmail_client
 from app.organizer_agent import propose_organization
+from app.review_state import review_state
 
 
 @dataclass
@@ -128,6 +129,7 @@ class OrganizeWorkflow:
         *,
         days: int = 7,
         limit: int = 50,
+        session_id: str | None = None,
     ) -> dict[str, object]:
         scan_context = scan_workflow.inbox_context(session, days=days, limit=limit)
         if scan_context.get("scan_error"):
@@ -141,9 +143,16 @@ class OrganizeWorkflow:
                 organize_error="No matching inbox messages found.",
             )
 
-        return self.propose_context(messages)
+        token = auth_service.active_token(session)
+        return self.propose_context(messages, token=token, session_id=session_id)
 
-    def organize_context(self, session, message_ids: list[str]) -> dict[str, object]:
+    def organize_context(
+        self,
+        session,
+        message_ids: list[str],
+        *,
+        session_id: str | None = None,
+    ) -> dict[str, object]:
         token = auth_service.active_token(session)
         if not token:
             return self.empty_context(
@@ -167,9 +176,15 @@ class OrganizeWorkflow:
                 )
             )
 
-        return self.propose_context(messages)
+        return self.propose_context(messages, token=token, session_id=session_id)
 
-    def propose_context(self, messages) -> dict[str, object]:
+    def propose_context(
+        self,
+        messages,
+        *,
+        token=None,
+        session_id: str | None = None,
+    ) -> dict[str, object]:
         context = self.empty_context()
         try:
             proposals = propose_organization(build_ai_client(settings), messages)
@@ -197,8 +212,23 @@ class OrganizeWorkflow:
         context["label_summary"] = summarize_labels(auto_label_proposals)
         context["auto_label_count"] = len(auto_label_proposals)
         context["review_count"] = len(review_proposals)
-        context["organize_messages"] = {message.id: message for message in messages}
+        messages_by_id = {message.id: message for message in messages}
+        context["organize_messages"] = messages_by_id
+        context["review_run"] = review_state.create_run(
+            proposals,
+            messages_by_id,
+            self.fetch_existing_labels(token),
+            session_id=session_id,
+        )
         return context
+
+    def fetch_existing_labels(self, token) -> list:
+        if not token or not token.scope:
+            return []
+        try:
+            return gmail_client.fetch_labels(token)
+        except (httpx.HTTPError, KeyError, ValueError):
+            return []
 
     def empty_context(self, *, organize_error: str | None = None) -> dict[str, object]:
         return {
@@ -211,6 +241,7 @@ class OrganizeWorkflow:
             "review_count": 0,
             "confidence_threshold": self.auto_label_confidence_threshold,
             "organize_messages": {},
+            "review_run": None,
         }
 
     def create_job(self, session_id: str, *, message_ids: list[str]) -> OrganizeJob:
@@ -251,9 +282,14 @@ class OrganizeWorkflow:
                 session,
                 days=job.days,
                 limit=job.limit,
+                session_id=job.session_id,
             )
         else:
-            context = self.organize_context(session, job.message_ids)
+            context = self.organize_context(
+                session,
+                job.message_ids,
+                session_id=job.session_id,
+            )
 
         with self.lock:
             job = self.jobs.get(job_id)

@@ -9,6 +9,7 @@ from app.cookies import (
 )
 from app.dashboard_service import oauth_is_configured
 from app.gmail_auth import auth_service
+from app.review_state import review_state
 
 router = APIRouter()
 
@@ -87,7 +88,9 @@ def google_auth_callback(
 
 @router.post("/auth/logout")
 def logout(request: Request):
-    auth_service.discard_session(request.cookies.get(settings.session_cookie_name))
+    session_id = request.cookies.get(settings.session_cookie_name)
+    review_state.clear_session(session_id)
+    auth_service.discard_session(session_id)
     response: Response = RedirectResponse(url="/", status_code=303)
     response.delete_cookie(settings.session_cookie_name)
     response.delete_cookie(oauth_state_cookie_name(settings))

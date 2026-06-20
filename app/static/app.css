@@ -291,6 +291,112 @@ p {
   cursor: pointer;
 }
 
+.review-run {
+  margin-top: 18px;
+}
+
+.review-run h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.review-item-list {
+  max-height: 600px;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+  border-block: 1px solid var(--border);
+  padding-block: 10px;
+}
+
+.apply-labels-form {
+  margin: 12px 0;
+}
+
+.apply-result {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.apply-result-warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.apply-result strong,
+.apply-result span {
+  display: block;
+}
+
+.apply-result ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.review-item {
+  display: grid;
+  grid-template-columns: auto minmax(240px, 1fr) minmax(150px, 220px) minmax(150px, 220px) auto;
+  align-items: start;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--bg);
+}
+
+.review-item-muted {
+  opacity: 0.62;
+}
+
+.review-item-main strong,
+.review-item-main span,
+.approval-toggle {
+  display: block;
+}
+
+.review-item-main {
+  min-width: 0;
+}
+
+.review-item-main strong {
+  overflow-wrap: anywhere;
+}
+
+.review-item-main span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.review-item label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.review-item select,
+.review-item input[type="text"] {
+  min-height: 42px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: var(--panel);
+  font: inherit;
+}
+
+.approval-toggle {
+  align-self: center;
+  color: var(--ink);
+}
+
 .proposal-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -513,10 +619,15 @@ button:disabled {
 
   .scan-panel form,
   .action-form,
+  .review-item,
   .message-row,
   .proposal-row {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .review-item {
+    display: flex;
   }
 
   .proposal-row {

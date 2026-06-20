@@ -16,4 +16,9 @@ fi
 source ".venv/bin/activate"
 source ".local-env"
 
+if [[ "${1:-}" == "--mock" ]]; then
+  export MOCK_LABELER="1"
+  shift
+fi
+
 exec uvicorn app.main:app --reload

@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.app_context import settings
-from app.gmail_auth import GMAIL_METADATA_SCOPE, GOOGLE_IDENTITY_SCOPES, OAuthToken
+from app.gmail_auth import GMAIL_METADATA_SCOPE, GMAIL_MODIFY_SCOPE, GOOGLE_IDENTITY_SCOPES, OAuthToken
 from app.gmail_auth import auth_service
 from app.gmail_client import gmail_client
 from app.main import app
@@ -58,7 +58,7 @@ def test_dashboard_enables_google_login_when_oauth_is_configured(client, monkeyp
 
     assert response.status_code == 200
     assert 'href="/auth/google/start"' in response.text
-    assert "requests Gmail metadata access and basic Google profile info" in response.text
+    assert "requests Gmail label access and basic Google profile info" in response.text
 
 
 def test_google_start_redirects_to_google_and_sets_session_cookie(client, monkeypatch):
@@ -77,7 +77,7 @@ def test_google_start_redirects_to_google_and_sets_session_cookie(client, monkey
     assert query["client_id"] == ["client-id"]
     assert query["redirect_uri"] == [settings.google_oauth_redirect_uri]
     assert query["response_type"] == ["code"]
-    assert query["scope"] == [" ".join((GMAIL_METADATA_SCOPE, *GOOGLE_IDENTITY_SCOPES))]
+    assert query["scope"] == [" ".join((GMAIL_MODIFY_SCOPE, *GOOGLE_IDENTITY_SCOPES))]
     assert query["access_type"] == ["offline"]
     assert query["prompt"] == ["consent"]
     assert query["state"][0]
@@ -119,7 +119,7 @@ def test_callback_stores_token_in_memory_and_never_in_response_cookie(
     assert callback_response.status_code == 303
     assert "access-token" not in callback_response.headers.get("set-cookie", "")
     assert "Connected" in dashboard_response.text
-    assert "Gmail metadata access is active" in dashboard_response.text
+    assert "Gmail label access is active" in dashboard_response.text
     assert "Disconnect" in dashboard_response.text
     assert ">42<" in dashboard_response.text
     assert "me@example.com" in dashboard_response.text

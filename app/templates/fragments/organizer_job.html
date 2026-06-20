@@ -11,7 +11,9 @@
     <div>
       <h2>Generating proposed labels</h2>
       <p>
-        {% if job.status == "running" %}
+        {% if mock_labeler %}
+          Mock mode: generating proposed labels locally without asking Claude...
+        {% elif job.status == "running" %}
           Asking Claude to organize metadata...
         {% else %}
           Starting organizer...

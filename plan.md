@@ -46,25 +46,29 @@ The app connects to Gmail through built-in OAuth routes, runs against a user-sel
    - [x] Implement metadata-only label proposal logic.
    - [x] Load AI provider settings from local config, such as `AI_PROVIDER`, provider API key, and model name; do not provide hosted AI billing or shared provider credentials.
    - [x] Inputs: sender, subject, date, headers, existing labels, and Gmail categories.
-   - [x] Outputs: proposed labels, confidence, reason, and optional archive suggestion.
+   - [x] Outputs: proposed labels, confidence, and reason.
    - [x] Add an "Organize inbox" form with time range selection and a review table of proposals.
    - [x] Use HTMX to submit the organizer run form, show progress, and update the proposal table when the run completes.
    - Test representative label classification, low-confidence `Needs Review`, and that snippets/body text never enter the organizer path.
 
-- [ ] **5. Add Ephemeral Review State**
-   - Keep current-run proposals and approval selections in memory or short-lived session state instead of a durable run history database.
-   - Do not store email bodies, snippets, or historical scan results locally by default.
-   - Add proposal detail views for the active run only.
-   - Use HTMX fragments for proposal detail panels and approval-state changes.
-   - Test current-run proposal state, approval selection changes, and clearing state when the run/session ends.
+- [x] **5. Add Ephemeral Review State**
+   - [x] Keep current-run proposals and approval selections in memory or short-lived session state instead of a durable run history database.
+   - [x] Do not store email bodies, snippets, or historical scan results locally by default.
+   - [x] Add default-approved review state for proposed message labels.
+   - [x] Add per-message controls to approve/unapprove proposed labels before they are applied.
+   - [x] Add a per-message dropdown for choosing an existing Gmail label instead of the agent-proposed label.
+   - [x] Add a per-message textbox for entering a new label when none of the existing labels fit.
+   - [x] Add proposal detail views for the active run only.
+   - [x] Use HTMX fragments for proposal detail panels, label selection changes, new-label entry, and approval-state changes.
+   - [x] Test current-run proposal state, default-approved labels, existing-label selection, new-label entry, approval selection changes, and clearing state when the run/session ends.
 
 - [ ] **6. Add Gmail Label Write Flow**
-   - Expand OAuth scopes only when this task begins to allow Gmail label changes and archive updates.
-   - Use `https://www.googleapis.com/auth/gmail.modify` for approved label/archive mutations.
-   - Add label creation, label application, and archive methods.
-   - Keep all Gmail mutations approval-only.
-   - Add UI controls to approve selected labels/archive suggestions and apply them.
-   - Use HTMX for approve/apply actions, inline success/error states, and partial failure updates without losing the review table state.
+   - [x] Expand OAuth scopes only when this task begins to allow Gmail label changes.
+   - [x] Use `https://www.googleapis.com/auth/gmail.modify` for approved label mutations.
+   - [x] Add label creation and label application methods.
+   - [x] Keep all Gmail mutations approval-only.
+   - [x] Add UI controls to apply approved labels.
+   - [x] Use HTMX for approve/apply actions, inline success/error states, and partial failure updates without losing the review table state.
    - Test dry-run behavior, mocked Gmail writes, partial failures, and audit logging.
 
 - [ ] **7. Add Triage Agent**

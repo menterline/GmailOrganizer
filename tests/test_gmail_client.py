@@ -14,6 +14,14 @@ def response(status_code, *, json, url):
     )
 
 
+def post_response(status_code, *, json, url):
+    return httpx.Response(
+        status_code,
+        json=json,
+        request=httpx.Request("POST", url),
+    )
+
+
 def token() -> OAuthToken:
     return OAuthToken(
         access_token="access-token",
@@ -42,6 +50,65 @@ def test_fetch_profile_reads_connected_email(monkeypatch):
     assert profile.email_address == "me@example.com"
     assert profile.messages_total == 100
     assert profile.threads_total == 80
+
+
+def test_fetch_labels_reads_existing_gmail_labels(monkeypatch):
+    def fake_get(url, **kwargs):
+        assert url == f"{GMAIL_API_URL}/users/me/labels"
+        assert kwargs["params"] == {"fields": "labels(id,name,type)"}
+        return response(
+            200,
+            json={
+                "labels": [
+                    {"id": "Label_1", "name": "Receipts", "type": "user"},
+                    {"id": "INBOX", "name": "INBOX", "type": "system"},
+                ],
+            },
+            url=url,
+        )
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+
+    labels = GmailClient().fetch_labels(token())
+
+    assert [label.name for label in labels] == ["Receipts", "INBOX"]
+
+
+def test_create_label_posts_gmail_label(monkeypatch):
+    def fake_post(url, **kwargs):
+        assert url == f"{GMAIL_API_URL}/users/me/labels"
+        assert kwargs["json"]["name"] == "Receipts"
+        assert kwargs["params"] == {"fields": "id,name,type"}
+        return post_response(
+            200,
+            json={"id": "Label_1", "name": "Receipts", "type": "user"},
+            url=url,
+        )
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    label = GmailClient().create_label(token(), "Receipts")
+
+    assert label.id == "Label_1"
+    assert label.name == "Receipts"
+
+
+def test_batch_add_label_modifies_messages(monkeypatch):
+    def fake_post(url, **kwargs):
+        assert url == f"{GMAIL_API_URL}/users/me/messages/batchModify"
+        assert kwargs["json"] == {
+            "ids": ["m1", "m2"],
+            "addLabelIds": ["Label_1"],
+        }
+        return post_response(204, json={}, url=url)
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    GmailClient().batch_add_label(
+        token(),
+        message_ids=["m1", "m2"],
+        label_id="Label_1",
+    )
 
 
 def test_fetch_unread_count_reads_unread_label(monkeypatch):

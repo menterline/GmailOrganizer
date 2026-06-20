@@ -74,6 +74,27 @@ source .local-env
 uvicorn app.main:app --reload
 ```
 
+Run the app with mock label generation instead of calling Claude:
+
+```bash
+./start_app.sh --mock
+```
+
+This still pulls metadata from Gmail, but proposed labels are assigned locally
+with mock data so you do not spend AI provider credits while debugging.
+
+If you start uvicorn manually, use either:
+
+```bash
+export MOCK_LABELER="1"
+```
+
+or:
+
+```bash
+export AI_PROVIDER="mock"
+```
+
 Run tests:
 
 ```bash

@@ -55,6 +55,13 @@ class GmailMessageMetadata:
         return self.headers.get("date", "")
 
 
+@dataclass(frozen=True)
+class GmailLabel:
+    id: str
+    name: str
+    type: str | None = None
+
+
 class GmailClient:
     def _headers(self, token: OAuthToken) -> dict[str, str]:
         return {
@@ -86,6 +93,65 @@ class GmailClient:
             messages_total=payload.get("messagesTotal"),
             threads_total=payload.get("threadsTotal"),
         )
+
+    def fetch_labels(self, token: OAuthToken) -> list[GmailLabel]:
+        response = httpx.get(
+            f"{GMAIL_API_URL}/users/me/labels",
+            headers=self._headers(token),
+            params={"fields": "labels(id,name,type)"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload: dict[str, Any] = response.json()
+        return [
+            GmailLabel(
+                id=str(label["id"]),
+                name=str(label["name"]),
+                type=label.get("type"),
+            )
+            for label in payload.get("labels", [])
+            if label.get("id") and label.get("name")
+        ]
+
+    def create_label(self, token: OAuthToken, name: str) -> GmailLabel:
+        response = httpx.post(
+            f"{GMAIL_API_URL}/users/me/labels",
+            headers=self._headers(token),
+            json={
+                "name": name,
+                "labelListVisibility": "labelShow",
+                "messageListVisibility": "show",
+            },
+            params={"fields": "id,name,type"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        payload: dict[str, Any] = response.json()
+        return GmailLabel(
+            id=str(payload["id"]),
+            name=str(payload["name"]),
+            type=payload.get("type"),
+        )
+
+    def batch_add_label(
+        self,
+        token: OAuthToken,
+        *,
+        message_ids: list[str],
+        label_id: str,
+    ) -> None:
+        if not message_ids:
+            return
+        response = httpx.post(
+            f"{GMAIL_API_URL}/users/me/messages/batchModify",
+            headers=self._headers(token),
+            json={
+                "ids": message_ids,
+                "addLabelIds": [label_id],
+            },
+            timeout=10,
+        )
+        response.raise_for_status()
 
     def search_messages(
         self,

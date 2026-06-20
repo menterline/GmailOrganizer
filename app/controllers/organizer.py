@@ -7,6 +7,13 @@ from app.workflows import organize_workflow
 router = APIRouter()
 
 
+def organizer_job_context(job) -> dict[str, object]:
+    return {
+        "job": job,
+        "mock_labeler": settings.use_mock_labeler or settings.ai_provider == "mock",
+    }
+
+
 @router.get("/organize/inbox/start")
 def organize_inbox_start(
     request: Request,
@@ -20,7 +27,12 @@ def organize_inbox_start(
         return templates.TemplateResponse(
             request,
             "fragments/organizer_results.html",
-            organize_workflow.organize_inbox_context(session, days=days, limit=limit),
+            organize_workflow.organize_inbox_context(
+                session,
+                days=days,
+                limit=limit,
+                session_id=session_id,
+            ),
         )
 
     job = organize_workflow.create_inbox_job(session_id, days=days, limit=limit)
@@ -28,7 +40,7 @@ def organize_inbox_start(
     return templates.TemplateResponse(
         request,
         "fragments/organizer_job.html",
-        {"job": job},
+        organizer_job_context(job),
     )
 
 
@@ -44,7 +56,11 @@ def organize_start(
         return templates.TemplateResponse(
             request,
             "fragments/organizer_results.html",
-            organize_workflow.organize_context(session, message_ids),
+            organize_workflow.organize_context(
+                session,
+                message_ids,
+                session_id=session_id,
+            ),
         )
 
     job = organize_workflow.create_job(session_id, message_ids=message_ids)
@@ -52,7 +68,7 @@ def organize_start(
     return templates.TemplateResponse(
         request,
         "fragments/organizer_job.html",
-        {"job": job},
+        organizer_job_context(job),
     )
 
 
@@ -78,5 +94,5 @@ def organize_status(request: Request, job_id: str):
     return templates.TemplateResponse(
         request,
         "fragments/organizer_job.html",
-        {"job": job},
+        organizer_job_context(job),
     )

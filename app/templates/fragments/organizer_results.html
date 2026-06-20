@@ -19,6 +19,9 @@
   {% else %}
   <p>No high-confidence labels were proposed.</p>
   {% endif %}
+  {% if review_run %}
+    {% include "fragments/review_labels.html" %}
+  {% endif %}
 
   {% if review_proposals %}
   <details class="review-details">

@@ -1,0 +1,111 @@
+<section
+  id="review-run-{{ review_run.id if review_run else 'missing' }}"
+  class="review-run"
+  aria-live="polite"
+>
+  <h3>Review message labels</h3>
+  {% if review_error %}
+    <p>{{ review_error }}</p>
+  {% elif review_run %}
+    <p>
+      {{ review_run.approved_items|length }} messages approved.
+      Changes are saved in memory for this run.
+    </p>
+    {% if review_apply_result %}
+      <div class="apply-result {% if review_apply_result.errors %}apply-result-warning{% endif %}">
+        <strong>{{ review_apply_result.applied_count }} messages updated.</strong>
+        <span>{{ review_apply_result.label_count }} labels processed.</span>
+        {% if review_apply_result.errors %}
+          <ul>
+            {% for error in review_apply_result.errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    {% endif %}
+    <form
+      class="apply-labels-form"
+      method="post"
+      action="/review/{{ review_run.id }}/apply"
+      hx-post="/review/{{ review_run.id }}/apply"
+      hx-target="#review-run-{{ review_run.id }}"
+      hx-swap="outerHTML"
+    >
+      <button type="submit" {% if not review_run.approved_items %}disabled{% endif %}>
+        Approve labels
+      </button>
+    </form>
+    <div class="review-item-list">
+      {% for item in review_run.items %}
+        <form
+          class="review-item {% if not item.approved %}review-item-muted{% endif %}"
+          method="post"
+          action="/review/{{ review_run.id }}/items/{{ item.id }}"
+          hx-post="/review/{{ review_run.id }}/items/{{ item.id }}"
+          hx-target="#review-run-{{ review_run.id }}"
+          hx-swap="outerHTML"
+        >
+          <label class="approval-toggle">
+            <input
+              type="checkbox"
+              name="approved"
+              {% if item.approved %}checked{% endif %}
+              hx-post="/review/{{ review_run.id }}/items/{{ item.id }}"
+              hx-target="#review-run-{{ review_run.id }}"
+              hx-swap="outerHTML"
+              hx-include="closest form"
+            >
+            Approved
+          </label>
+          <div class="review-item-main">
+            <strong>{{ item.subject or item.message_id }}</strong>
+            <span>
+              {{ item.sender or "Unknown sender" }}
+              · {{ "%.0f"|format(item.confidence * 100) }}%
+            </span>
+            <div class="label-list" aria-label="Agent proposed labels">
+              {% for label in item.proposed_labels %}
+                <span>{{ label }}</span>
+              {% endfor %}
+            </div>
+          </div>
+          <label>
+            Existing label
+            <select
+              name="selected_label"
+              hx-post="/review/{{ review_run.id }}/items/{{ item.id }}"
+              hx-trigger="change"
+              hx-target="#review-run-{{ review_run.id }}"
+              hx-swap="outerHTML"
+              hx-include="closest form"
+            >
+              {% for label in review_run.label_options %}
+                <option
+                  value="{{ label }}"
+                  {% if label == item.selected_label %}selected{% endif %}
+                >
+                  {{ label }}
+                </option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            New label
+            <input
+              type="text"
+              name="new_label"
+              value="{{ item.new_label }}"
+              placeholder="Optional replacement"
+              hx-post="/review/{{ review_run.id }}/items/{{ item.id }}"
+              hx-trigger="change"
+              hx-target="#review-run-{{ review_run.id }}"
+              hx-swap="outerHTML"
+              hx-include="closest form"
+            >
+          </label>
+        </form>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
