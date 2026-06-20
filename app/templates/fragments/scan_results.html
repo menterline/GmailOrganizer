@@ -21,22 +21,6 @@
           {% endfor %}
         </div>
       </div>
-      <form
-        class="organize-form"
-        method="get"
-        action="/organize/start"
-        hx-get="/organize/start"
-        hx-target="#organizer-results"
-        hx-swap="outerHTML"
-        hx-indicator="#organizer-indicator"
-      >
-        {% for message in scan_messages %}
-          <input type="hidden" name="message_ids" value="{{ message.id }}">
-        {% endfor %}
-        <button type="submit">Propose bulk labels</button>
-        <span id="organizer-indicator" class="htmx-indicator">Organizing...</span>
-      </form>
-      <section id="organizer-results" class="organizer-results empty" aria-live="polite"></section>
     {% else %}
       <p>No matching inbox messages found.</p>
     {% endif %}

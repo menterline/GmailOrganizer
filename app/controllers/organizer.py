@@ -7,6 +7,31 @@ from app.workflows import organize_workflow
 router = APIRouter()
 
 
+@router.get("/organize/inbox/start")
+def organize_inbox_start(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    days: int = Query(default=7, ge=1, le=90),
+    limit: int = Query(default=50, ge=1, le=200),
+):
+    session_id = request.cookies.get(settings.session_cookie_name)
+    session = auth_service.get_session(session_id)
+    if not session_id or not auth_service.active_token(session):
+        return templates.TemplateResponse(
+            request,
+            "fragments/organizer_results.html",
+            organize_workflow.organize_inbox_context(session, days=days, limit=limit),
+        )
+
+    job = organize_workflow.create_inbox_job(session_id, days=days, limit=limit)
+    background_tasks.add_task(organize_workflow.run_job, job.id)
+    return templates.TemplateResponse(
+        request,
+        "fragments/organizer_job.html",
+        {"job": job},
+    )
+
+
 @router.get("/organize/start")
 def organize_start(
     request: Request,

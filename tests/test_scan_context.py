@@ -318,6 +318,60 @@ def test_organize_context_sends_all_selected_messages(monkeypatch):
     assert seen_message_ids == ["m1", "m2", "m3"]
 
 
+def test_organize_inbox_context_scans_then_proposes_labels(monkeypatch):
+    session = AuthSession(token=token())
+    search_kwargs = {}
+
+    def fake_search_messages(token, **kwargs):
+        search_kwargs.update(kwargs)
+        return GmailSearchResult(
+            messages=[
+                GmailMessageRef(id="m1", thread_id="t1"),
+                GmailMessageRef(id="m2", thread_id="t2"),
+            ],
+            result_size_estimate=2,
+        )
+
+    monkeypatch.setattr(gmail_client, "search_messages", fake_search_messages)
+    monkeypatch.setattr(
+        gmail_client,
+        "fetch_messages_metadata",
+        lambda token, message_ids: [
+            GmailMessageMetadata(
+                id=message_id,
+                thread_id=f"t{index}",
+                label_ids=["INBOX"],
+                internal_date=None,
+                headers={"subject": f"Message {index}"},
+            )
+            for index, message_id in enumerate(message_ids, start=1)
+        ],
+    )
+
+    class FakeAIClient:
+        def propose_labels(self, messages):
+            return [
+                LabelProposal(
+                    message_id=message.message_id,
+                    proposed_labels=["Accounts"],
+                    confidence=0.9,
+                    reason="Account metadata.",
+                    archive=False,
+                )
+                for message in messages
+            ]
+
+    monkeypatch.setattr("app.workflows.build_ai_client", lambda settings: FakeAIClient())
+
+    context = organize_workflow.organize_inbox_context(session, days=14, limit=2)
+
+    assert search_kwargs["label_ids"] == ["INBOX"]
+    assert search_kwargs["max_results"] == 2
+    assert context["auto_label_count"] == 2
+    assert context["label_summary"][0].label == "Accounts"
+    assert context["label_summary"][0].count == 2
+
+
 def test_organize_context_shows_debug_error(monkeypatch):
     session = AuthSession(token=token())
     monkeypatch.setattr(

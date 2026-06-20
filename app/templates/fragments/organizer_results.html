@@ -1,89 +1,89 @@
 <section id="organizer-results" class="organizer-results" aria-live="polite">
-  <h2>Bulk label proposals</h2>
+  <h2>Proposed labels by category</h2>
   {% if organize_error %}
-    <p>{{ organize_error }}</p>
+  <p>{{ organize_error }}</p>
   {% elif organize_proposals %}
-    <p>
-      {{ auto_label_count }} messages are above {{ "%.0f"|format(confidence_threshold * 100) }}% confidence.
-      {{ review_count }} messages need review before labeling.
-    </p>
-    {% if label_summary %}
-      <div class="label-summary" aria-label="High-confidence labels to apply">
-        {% for summary in label_summary %}
-          <article class="label-summary-row">
-            <strong>{{ summary.label }}</strong>
-            <span>{{ summary.count }}</span>
-          </article>
-        {% endfor %}
-      </div>
-    {% else %}
-      <p>No high-confidence labels were proposed.</p>
-    {% endif %}
+  <p>
+    {{ auto_label_count }} messages are above {{ "%.0f"|format(confidence_threshold * 100) }}% confidence.
+    {{ review_count }} messages need review before labeling.
+  </p>
+  {% if label_summary %}
+  <div class="label-summary" aria-label="High-confidence labels to apply">
+    {% for summary in label_summary %}
+    <article class="label-summary-row">
+      <strong>{{ summary.label }}</strong>
+      <span>{{ summary.count }}</span>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p>No high-confidence labels were proposed.</p>
+  {% endif %}
 
-    {% if review_proposals %}
-      <details class="review-details">
-        <summary>Review {{ review_count }} lower-confidence messages</summary>
-        <div class="proposal-list">
-          {% for proposal in review_proposals %}
-            {% set message = organize_messages.get(proposal.message_id) %}
-            <article class="proposal-row">
-              <div>
-                <strong>{{ message.subject if message else proposal.message_id }}</strong>
-                {% if message %}
-                  <span>{{ message.sender or "Unknown sender" }}</span>
-                {% endif %}
-                <p>{{ proposal.reason }}</p>
-              </div>
-              <div class="proposal-meta">
-                <span>{{ "%.0f"|format(proposal.confidence * 100) }}%</span>
-                {% if proposal.archive %}
-                  <span>Archive after labeling</span>
-                {% else %}
-                  <span>Keep in inbox</span>
-                {% endif %}
-              </div>
-              <div class="label-list" aria-label="Proposed labels">
-                {% for label in proposal.proposed_labels %}
-                  <span>{{ label }}</span>
-                {% endfor %}
-              </div>
-            </article>
+  {% if review_proposals %}
+  <details class="review-details">
+    <summary>Review {{ review_count }} lower-confidence messages</summary>
+    <div class="proposal-list">
+      {% for proposal in review_proposals %}
+      {% set message = organize_messages.get(proposal.message_id) %}
+      <article class="proposal-row">
+        <div>
+          <strong>{{ message.subject if message else proposal.message_id }}</strong>
+          {% if message %}
+          <span>{{ message.sender or "Unknown sender" }}</span>
+          {% endif %}
+          <p>{{ proposal.reason }}</p>
+        </div>
+        <div class="proposal-meta">
+          <span>{{ "%.0f"|format(proposal.confidence * 100) }}%</span>
+          {% if proposal.archive %}
+          <span>Archive after labeling</span>
+          {% else %}
+          <span>Keep in inbox</span>
+          {% endif %}
+        </div>
+        <div class="label-list" aria-label="Proposed labels">
+          {% for label in proposal.proposed_labels %}
+          <span>{{ label }}</span>
           {% endfor %}
         </div>
-      </details>
-    {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </details>
+  {% endif %}
 
-    <details class="review-details">
-      <summary>Show all message-level proposals</summary>
-      <div class="proposal-list">
-        {% for proposal in organize_proposals %}
-        {% set message = organize_messages.get(proposal.message_id) %}
-          <article class="proposal-row">
-            <div>
-              <strong>{{ message.subject if message else proposal.message_id }}</strong>
-              {% if message %}
-                <span>{{ message.sender or "Unknown sender" }}</span>
-              {% endif %}
-              <p>{{ proposal.reason }}</p>
-            </div>
-            <div class="proposal-meta">
-              <span>{{ "%.0f"|format(proposal.confidence * 100) }}%</span>
-              {% if proposal.archive %}
-                <span>Archive after labeling</span>
-              {% else %}
-                <span>Keep in inbox</span>
-              {% endif %}
-            </div>
-            <div class="label-list" aria-label="Proposed labels">
-              {% for label in proposal.proposed_labels %}
-                <span>{{ label }}</span>
-              {% endfor %}
-            </div>
-          </article>
-        {% endfor %}
-      </div>
-    </details>
+  <details class="review-details">
+    <summary>Show all message-level proposed labels</summary>
+    <div class="proposal-list">
+      {% for proposal in organize_proposals %}
+      {% set message = organize_messages.get(proposal.message_id) %}
+      <article class="proposal-row">
+        <div>
+          <strong>{{ message.subject if message else proposal.message_id }}</strong>
+          {% if message %}
+          <span>{{ message.sender or "Unknown sender" }}</span>
+          {% endif %}
+          <p>{{ proposal.reason }}</p>
+        </div>
+        <div class="proposal-meta">
+          <span>{{ "%.0f"|format(proposal.confidence * 100) }}%</span>
+          {% if proposal.archive %}
+          <span>Archive after labeling</span>
+          {% else %}
+          <span>Keep in inbox</span>
+          {% endif %}
+        </div>
+        <div class="label-list" aria-label="Proposed labels">
+          {% for label in proposal.proposed_labels %}
+          <span>{{ label }}</span>
+          {% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </details>
   {% else %}
-    <p>No label proposals returned.</p>
+  <p>No proposed labels returned.</p>
   {% endif %}
 </section>

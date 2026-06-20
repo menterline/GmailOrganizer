@@ -27,7 +27,9 @@ class ScanJob:
 class OrganizeJob:
     id: str
     session_id: str
-    message_ids: list[str]
+    message_ids: list[str] = field(default_factory=list)
+    days: int | None = None
+    limit: int | None = None
     status: str = "pending"
     context: dict[str, object] | None = None
     created_at: datetime = field(default_factory=datetime.now)
@@ -120,38 +122,63 @@ class OrganizeWorkflow:
         self.jobs: dict[str, OrganizeJob] = {}
         self.lock = Lock()
 
+    def organize_inbox_context(
+        self,
+        session,
+        *,
+        days: int = 7,
+        limit: int = 50,
+    ) -> dict[str, object]:
+        scan_context = scan_workflow.inbox_context(session, days=days, limit=limit)
+        if scan_context.get("scan_error"):
+            return self.empty_context(
+                organize_error=str(scan_context["scan_error"]),
+            )
+
+        messages = list(scan_context.get("scan_messages") or [])
+        if not messages:
+            return self.empty_context(
+                organize_error="No matching inbox messages found.",
+            )
+
+        return self.propose_context(messages)
+
     def organize_context(self, session, message_ids: list[str]) -> dict[str, object]:
         token = auth_service.active_token(session)
-        context: dict[str, object] = {
-            "organize_error": None,
-            "organize_proposals": [],
-            "auto_label_proposals": [],
-            "review_proposals": [],
-            "label_summary": [],
-            "auto_label_count": 0,
-            "review_count": 0,
-            "confidence_threshold": self.auto_label_confidence_threshold,
-            "organize_messages": {},
-        }
         if not token:
-            context["organize_error"] = (
+            return self.empty_context(
+                organize_error=(
                 "Gmail access expired. Reconnect Gmail before organizing messages."
                 if session and session.token
                 else "Connect Gmail before organizing messages."
+                )
             )
-            return context
         if not message_ids:
-            context["organize_error"] = "Scan the inbox before organizing messages."
-            return context
+            return self.empty_context(
+                organize_error="Scan the inbox before organizing messages.",
+            )
 
         try:
             messages = gmail_client.fetch_messages_metadata(token, message_ids)
+        except (AIClientError, httpx.HTTPError, KeyError, ValueError) as exc:
+            return self.empty_context(
+                organize_error=(
+                    f"Could not generate label proposals: {type(exc).__name__}: {exc}"
+                )
+            )
+
+        return self.propose_context(messages)
+
+    def propose_context(self, messages) -> dict[str, object]:
+        context = self.empty_context()
+        try:
             proposals = propose_organization(build_ai_client(settings), messages)
         except (AIClientError, httpx.HTTPError, KeyError, ValueError) as exc:
-            context["organize_error"] = (
-                f"Could not generate label proposals: {type(exc).__name__}: {exc}"
+            return self.empty_context(
+                organize_error=(
+                    f"Could not generate label proposals: {type(exc).__name__}: {exc}"
+                )
             )
-            return context
 
         auto_label_proposals = [
             proposal
@@ -173,11 +200,35 @@ class OrganizeWorkflow:
         context["organize_messages"] = {message.id: message for message in messages}
         return context
 
+    def empty_context(self, *, organize_error: str | None = None) -> dict[str, object]:
+        return {
+            "organize_error": organize_error,
+            "organize_proposals": [],
+            "auto_label_proposals": [],
+            "review_proposals": [],
+            "label_summary": [],
+            "auto_label_count": 0,
+            "review_count": 0,
+            "confidence_threshold": self.auto_label_confidence_threshold,
+            "organize_messages": {},
+        }
+
     def create_job(self, session_id: str, *, message_ids: list[str]) -> OrganizeJob:
         job = OrganizeJob(
             id=uuid4().hex,
             session_id=session_id,
             message_ids=message_ids,
+        )
+        with self.lock:
+            self.jobs[job.id] = job
+        return job
+
+    def create_inbox_job(self, session_id: str, *, days: int, limit: int) -> OrganizeJob:
+        job = OrganizeJob(
+            id=uuid4().hex,
+            session_id=session_id,
+            days=days,
+            limit=limit,
         )
         with self.lock:
             self.jobs[job.id] = job
@@ -195,7 +246,14 @@ class OrganizeWorkflow:
             job.status = "running"
 
         session = auth_service.get_session(job.session_id)
-        context = self.organize_context(session, job.message_ids)
+        if job.days is not None and job.limit is not None:
+            context = self.organize_inbox_context(
+                session,
+                days=job.days,
+                limit=job.limit,
+            )
+        else:
+            context = self.organize_context(session, job.message_ids)
 
         with self.lock:
             job = self.jobs.get(job_id)

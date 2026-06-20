@@ -136,6 +136,7 @@ p {
 }
 
 .scan-panel {
+  scroll-margin-top: 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -161,7 +162,8 @@ p {
   flex-wrap: wrap;
 }
 
-.scan-panel label {
+.scan-panel label,
+.action-form label {
   display: grid;
   gap: 4px;
   color: var(--muted);
@@ -169,7 +171,8 @@ p {
   font-weight: 700;
 }
 
-.scan-panel input {
+.scan-panel input,
+.action-form input {
   width: 96px;
   min-height: 42px;
   border: 1px solid var(--border);
@@ -479,6 +482,14 @@ button:disabled {
   margin-bottom: 0;
 }
 
+.action-form {
+  display: flex;
+  align-items: end;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 760px) {
   .shell {
     width: min(100% - 24px, 1120px);
@@ -494,6 +505,7 @@ button:disabled {
   }
 
   .scan-panel form,
+  .action-form,
   .message-row,
   .proposal-row {
     align-items: stretch;

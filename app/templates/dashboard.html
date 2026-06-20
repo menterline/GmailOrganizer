@@ -54,35 +54,6 @@
       {% endif %}
     </section>
 
-    {% if gmail_connected %}
-      <section class="scan-panel" aria-labelledby="scan-title">
-        <div>
-          <h2 id="scan-title">Metadata inbox scan</h2>
-          <p>Fetch inbox headers and labels without reading message bodies.</p>
-        </div>
-        <form
-          method="get"
-          action="/gmail/scan/start"
-          hx-get="/gmail/scan/start"
-          hx-target="#scan-results"
-          hx-swap="outerHTML"
-          hx-indicator="#scan-indicator"
-        >
-          <label>
-            Days
-            <input type="number" name="days" value="7" min="1" max="90">
-          </label>
-          <label>
-            Messages
-            <input type="number" name="limit" value="50" min="1" max="200">
-          </label>
-          <button type="submit">Scan</button>
-          <span id="scan-indicator" class="htmx-indicator">Scanning...</span>
-        </form>
-      </section>
-      <section id="scan-results" class="scan-results empty" aria-live="polite"></section>
-    {% endif %}
-
     <section class="actions" aria-label="Available actions">
       {% for action in actions %}
         <article class="action-card">
@@ -90,11 +61,37 @@
             <h2>{{ action.title }}</h2>
             <p>{{ action.description }}</p>
           </div>
-          <button type="button" {% if not action.enabled %}disabled{% endif %}>
-            Start
-          </button>
+          {% if action.form_action and action.enabled %}
+            <form
+              class="action-form"
+              method="get"
+              action="{{ action.form_action }}"
+              hx-get="{{ action.form_action }}"
+              hx-target="#organizer-results"
+              hx-swap="outerHTML"
+              hx-indicator="#organizer-indicator"
+            >
+              <label>
+                Days
+                <input type="number" name="days" value="7" min="1" max="90">
+              </label>
+              <label>
+                Messages
+                <input type="number" name="limit" value="50" min="1" max="200">
+              </label>
+              <button type="submit">{{ action.button_label }}</button>
+              <span id="organizer-indicator" class="htmx-indicator">Organizing...</span>
+            </form>
+          {% else %}
+            <button type="button" {% if not action.enabled or not action.form_action %}disabled{% endif %}>
+              {{ action.button_label }}
+            </button>
+          {% endif %}
         </article>
       {% endfor %}
     </section>
+    {% if gmail_connected %}
+      <section id="organizer-results" class="organizer-results empty" aria-live="polite"></section>
+    {% endif %}
   </section>
 {% endblock %}
