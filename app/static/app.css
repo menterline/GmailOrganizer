@@ -198,6 +198,13 @@ p {
   gap: 10px;
 }
 
+.message-list-scroll {
+  max-height: 300px;
+  overflow-y: auto;
+  border-block: 1px solid var(--border);
+  padding-block: 10px;
+}
+
 .message-row {
   display: flex;
   align-items: center;

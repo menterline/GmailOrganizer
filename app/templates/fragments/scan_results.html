@@ -8,16 +8,18 @@
       Ready to organize {{ scan_messages|length }} metadata-only messages from the selected range.
     </p>
     {% if scan_messages %}
-      <div class="message-list">
-        {% for message in scan_messages %}
-          <article class="message-row">
-            <div>
-              <strong>{{ message.subject or "(no subject)" }}</strong>
-              <span>{{ message.sender or "Unknown sender" }}</span>
-            </div>
-            <time>{{ message.sent_at }}</time>
-          </article>
-        {% endfor %}
+      <div class="message-list-scroll">
+        <div class="message-list">
+          {% for message in scan_messages %}
+            <article class="message-row">
+              <div>
+                <strong>{{ message.subject or "(no subject)" }}</strong>
+                <span>{{ message.sender or "Unknown sender" }}</span>
+              </div>
+              <time>{{ message.sent_at }}</time>
+            </article>
+          {% endfor %}
+        </div>
       </div>
       <form
         class="organize-form"
