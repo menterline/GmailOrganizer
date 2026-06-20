@@ -5,7 +5,7 @@
   {% else %}
     <p>
       Found about {{ scan_result_size }} inbox messages.
-      Showing {{ scan_messages|length }} metadata-only samples.
+      Ready to organize {{ scan_messages|length }} metadata-only messages from the selected range.
     </p>
     {% if scan_messages %}
       <div class="message-list">
@@ -31,7 +31,7 @@
         {% for message in scan_messages %}
           <input type="hidden" name="message_ids" value="{{ message.id }}">
         {% endfor %}
-        <button type="submit">Organize these</button>
+        <button type="submit">Propose bulk labels</button>
         <span id="organizer-indicator" class="htmx-indicator">Organizing...</span>
       </form>
       <section id="organizer-results" class="organizer-results empty" aria-live="polite"></section>

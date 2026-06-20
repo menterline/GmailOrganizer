@@ -230,6 +230,50 @@ p {
   gap: 12px;
 }
 
+.label-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.label-summary-row {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: var(--bg);
+}
+
+.label-summary-row strong {
+  overflow-wrap: anywhere;
+}
+
+.label-summary-row span {
+  min-width: 40px;
+  color: var(--ink);
+  font-size: 1.45rem;
+  font-weight: 800;
+  text-align: right;
+}
+
+.review-details {
+  margin-top: 16px;
+}
+
+.review-details summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .proposal-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

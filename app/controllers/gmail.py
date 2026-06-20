@@ -24,7 +24,7 @@ def unread_count(request: Request):
 def gmail_scan(
     request: Request,
     days: int = Query(default=7, ge=1, le=90),
-    limit: int = Query(default=5, ge=1, le=25),
+    limit: int = Query(default=50, ge=1, le=200),
 ):
     session = auth_service.get_session(
         request.cookies.get(settings.session_cookie_name),
@@ -41,7 +41,7 @@ def gmail_scan_start(
     request: Request,
     background_tasks: BackgroundTasks,
     days: int = Query(default=7, ge=1, le=90),
-    limit: int = Query(default=5, ge=1, le=25),
+    limit: int = Query(default=50, ge=1, le=200),
 ):
     session_id = request.cookies.get(settings.session_cookie_name)
     session = auth_service.get_session(session_id)
@@ -71,7 +71,7 @@ def gmail_scan_status(request: Request, job_id: str):
             {
                 "gmail_connected": False,
                 "scan_days": 7,
-                "scan_limit": 5,
+                "scan_limit": 50,
                 "scan_error": "Scan job was not found.",
                 "scan_result_size": None,
                 "scan_messages": [],

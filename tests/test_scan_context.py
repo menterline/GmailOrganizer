@@ -18,18 +18,19 @@ def token() -> OAuthToken:
 
 def test_inbox_scan_context_fetches_metadata_samples(monkeypatch):
     session = AuthSession(token=token())
+    search_kwargs = {}
 
-    monkeypatch.setattr(
-        gmail_client,
-        "search_messages",
-        lambda token, **kwargs: GmailSearchResult(
+    def fake_search_messages(token, **kwargs):
+        search_kwargs.update(kwargs)
+        return GmailSearchResult(
             messages=[
                 GmailMessageRef(id="m1", thread_id="t1"),
                 GmailMessageRef(id="m2", thread_id="t2"),
             ],
             result_size_estimate=12,
-        ),
-    )
+        )
+
+    monkeypatch.setattr(gmail_client, "search_messages", fake_search_messages)
     monkeypatch.setattr(
         gmail_client,
         "fetch_messages_metadata",
@@ -54,6 +55,9 @@ def test_inbox_scan_context_fetches_metadata_samples(monkeypatch):
     assert context["scan_result_size"] == 12
     assert len(context["scan_messages"]) == 1
     assert context["scan_messages"][0].subject == "Hello"
+    assert search_kwargs["label_ids"] == ["INBOX"]
+    assert search_kwargs["max_results"] == 5
+    assert search_kwargs["after"]
 
 
 def test_inbox_scan_context_requires_connected_session():
@@ -145,7 +149,7 @@ def test_scan_results_fragment_renders_metadata_only_samples():
 
     assert "Metadata sample" in html
     assert "Sender &lt;sender@example.com&gt;" in html
-    assert "metadata-only samples" in html
+    assert "metadata-only messages" in html
 
 
 def test_organize_context_returns_label_proposals(monkeypatch):
@@ -183,7 +187,66 @@ def test_organize_context_returns_label_proposals(monkeypatch):
 
     assert context["organize_error"] is None
     assert context["organize_proposals"][0].proposed_labels == ["Receipts"]
+    assert context["auto_label_count"] == 1
+    assert context["review_count"] == 0
+    assert context["label_summary"][0].label == "Receipts"
+    assert context["label_summary"][0].count == 1
     assert context["organize_messages"]["m1"].subject == "Receipt"
+
+
+def test_organize_context_summarizes_only_high_confidence_labels(monkeypatch):
+    session = AuthSession(token=token())
+    monkeypatch.setattr(
+        gmail_client,
+        "fetch_messages_metadata",
+        lambda token, message_ids: [
+            GmailMessageMetadata(
+                id=message_id,
+                thread_id=f"t{index}",
+                label_ids=["INBOX"],
+                internal_date=None,
+                headers={"subject": f"Message {index}"},
+            )
+            for index, message_id in enumerate(message_ids, start=1)
+        ],
+    )
+
+    class FakeAIClient:
+        def propose_labels(self, messages):
+            return [
+                LabelProposal(
+                    message_id="m1",
+                    proposed_labels=["Accounts"],
+                    confidence=0.91,
+                    reason="Account alert.",
+                    archive=False,
+                ),
+                LabelProposal(
+                    message_id="m2",
+                    proposed_labels=["Accounts", "Receipts"],
+                    confidence=0.80,
+                    reason="Account receipt.",
+                    archive=True,
+                ),
+                LabelProposal(
+                    message_id="m3",
+                    proposed_labels=["Newsletters"],
+                    confidence=0.70,
+                    reason="Borderline newsletter.",
+                    archive=True,
+                ),
+            ]
+
+    monkeypatch.setattr("app.workflows.build_ai_client", lambda settings: FakeAIClient())
+
+    context = organize_workflow.organize_context(session, ["m1", "m2", "m3"])
+
+    assert context["auto_label_count"] == 2
+    assert context["review_count"] == 1
+    assert [(item.label, item.count) for item in context["label_summary"]] == [
+        ("Accounts", 2),
+        ("Receipts", 1),
+    ]
 
 
 def test_organize_context_sends_all_selected_messages(monkeypatch):

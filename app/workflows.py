@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from threading import Lock
 from uuid import uuid4
 
@@ -33,6 +33,13 @@ class OrganizeJob:
     created_at: datetime = field(default_factory=datetime.now)
 
 
+@dataclass(frozen=True)
+class LabelSummary:
+    label: str
+    count: int
+    message_ids: list[str]
+
+
 class ScanWorkflow:
     def __init__(self) -> None:
         self.jobs: dict[str, ScanJob] = {}
@@ -57,9 +64,11 @@ class ScanWorkflow:
             return context
 
         try:
+            after = date.today() - timedelta(days=days)
             search_result = gmail_client.search_messages(
                 token,
                 label_ids=["INBOX"],
+                after=after,
                 max_results=limit,
             )
             context["scan_result_size"] = search_result.result_size_estimate
@@ -105,6 +114,8 @@ class ScanWorkflow:
 
 
 class OrganizeWorkflow:
+    auto_label_confidence_threshold = 0.70
+
     def __init__(self) -> None:
         self.jobs: dict[str, OrganizeJob] = {}
         self.lock = Lock()
@@ -114,6 +125,12 @@ class OrganizeWorkflow:
         context: dict[str, object] = {
             "organize_error": None,
             "organize_proposals": [],
+            "auto_label_proposals": [],
+            "review_proposals": [],
+            "label_summary": [],
+            "auto_label_count": 0,
+            "review_count": 0,
+            "confidence_threshold": self.auto_label_confidence_threshold,
             "organize_messages": {},
         }
         if not token:
@@ -136,7 +153,23 @@ class OrganizeWorkflow:
             )
             return context
 
+        auto_label_proposals = [
+            proposal
+            for proposal in proposals
+            if proposal.confidence > self.auto_label_confidence_threshold
+        ]
+        review_proposals = [
+            proposal
+            for proposal in proposals
+            if proposal.confidence <= self.auto_label_confidence_threshold
+        ]
+
         context["organize_proposals"] = proposals
+        context["auto_label_proposals"] = auto_label_proposals
+        context["review_proposals"] = review_proposals
+        context["label_summary"] = summarize_labels(auto_label_proposals)
+        context["auto_label_count"] = len(auto_label_proposals)
+        context["review_count"] = len(review_proposals)
         context["organize_messages"] = {message.id: message for message in messages}
         return context
 
@@ -174,3 +207,24 @@ class OrganizeWorkflow:
 
 scan_workflow = ScanWorkflow()
 organize_workflow = OrganizeWorkflow()
+
+
+def summarize_labels(proposals) -> list[LabelSummary]:
+    grouped: dict[str, set[str]] = {}
+    for proposal in proposals:
+        for label in proposal.proposed_labels:
+            if label == "Needs Review":
+                continue
+            grouped.setdefault(label, set()).add(proposal.message_id)
+
+    return [
+        LabelSummary(
+            label=label,
+            count=len(message_ids),
+            message_ids=sorted(message_ids),
+        )
+        for label, message_ids in sorted(
+            grouped.items(),
+            key=lambda item: (-len(item[1]), item[0].lower()),
+        )
+    ]

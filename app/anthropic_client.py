@@ -12,7 +12,7 @@ Suggest practical labels for inbox zero workflows, such as Needs Reply, Finance,
 Receipts, Travel, Newsletters, Accounts, Work, Personal, Calendar, Shipping, or
 Needs Review. Suggest archive=true only when the message is likely informational
 and not awaiting user action.
-Return label proposals for the messages below.
+Return one concise label proposal for every message below.
 """
 
 
@@ -39,7 +39,7 @@ class StrandsAnthropicAIClient:
     def __init__(self, *, api_key: str, model: str) -> None:
         self.model = AnthropicModel(
             client_args={"api_key": api_key},
-            max_tokens=2000,
+            max_tokens=8000,
             model_id=model,
             params={"temperature": 0},
         )
